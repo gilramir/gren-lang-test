@@ -193,38 +193,45 @@ fromTest =
                             Expect.fail ("Expected SeededRunner to be Plain, but was " ++ describeRunners val)
             ]
         , describe "catching exceptions"
-            [ test "when a test raises an exception, it is turned into a failure" <|
+            [ test "when a test runs out of stack, it is turned into a failure" <|
                 \_ ->
-                    -- On Geng `Debug.todo` does not throw yet (geng-lang
-                    -- `m1b-extern.md` §H18.4), so the test throws the way any
-                    -- program can: by running out of stack. What it says
-                    -- is the platform's: node's `RangeError`, and on the BEAM,
-                    -- which has no stack limit, the heap limit its process is
-                    -- given (geng-lang `m2-beam-toptier.md` D460).
-                    when toSeededRunners (test "crashes" <| \_ -> Expect.equal 0 (overflow 0)) is
-                        Plain [ runner ] ->
-                            when runner.run {} |> Array.first |> Maybe.andThen Test.Runner.getFailureReason is
-                                Just { given, description, reason } ->
-                                    Expect.all
-                                        [ \_ -> Expect.equal Nothing given
-                                        , \_ -> Expect.equal Test.Runner.Failure.Custom reason
-                                        , \_ ->
-                                            description
-                                                |> String.startsWith "This test failed because it threw an exception: "
-                                                |> Expect.equal True
-                                        ]
-                                        {}
-
-                                Nothing ->
-                                    Expect.fail "Expected the test to fail, but it passed"
-
-                        Plain runners ->
-                            Expect.fail ("Expected SeededRunner to have one runner, but had " ++ (String.fromInt (Array.length runners) ++ " runners"))
-
-                        val ->
-                            Expect.fail ("Expected SeededRunner to be Plain, but was " ++ describeRunners val)
+                    -- What it says is the platform's: node's `RangeError`; on
+                    -- the BEAM, which has no stack limit, the heap limit its
+                    -- process is given (geng-lang `m2-beam-toptier.md` D460);
+                    -- natively, the stack exhausted (`m3-closeout.md` D764).
+                    turnedIntoFailure (\_ -> Expect.equal 0 (Array.length (overflow 0)))
+            , test "when a test reaches Debug.todo, it is turned into a failure" <|
+                \_ ->
+                    turnedIntoFailure (\_ -> Debug.todo "a test that crashes")
             ]
         ]
+
+
+{-| That a test whose thunk crashes is one failure, saying it threw. -}
+turnedIntoFailure : ({} -> Expect.Expectation) -> Expect.Expectation
+turnedIntoFailure crashes =
+    when toSeededRunners (test "crashes" crashes) is
+        Plain [ runner ] ->
+            when runner.run {} |> Array.first |> Maybe.andThen Test.Runner.getFailureReason is
+                Just { given, description, reason } ->
+                    Expect.all
+                        [ \_ -> Expect.equal Nothing given
+                        , \_ -> Expect.equal Test.Runner.Failure.Custom reason
+                        , \_ ->
+                            description
+                                |> String.startsWith "This test failed because it threw an exception: "
+                                |> Expect.equal True
+                        ]
+                        {}
+
+                Nothing ->
+                    Expect.fail "Expected the test to fail, but it passed"
+
+        Plain runners ->
+            Expect.fail ("Expected SeededRunner to have one runner, but had " ++ (String.fromInt (Array.length runners) ++ " runners"))
+
+        val ->
+            Expect.fail ("Expected SeededRunner to be Plain, but was " ++ describeRunners val)
 
 
 passing : Test
@@ -251,7 +258,16 @@ describeRunners runners =
             "Invalid: " ++ message
 
 
-{-| Recursion that is not a tail call, so it runs out of stack. -}
-overflow : Int -> Int
+{-| Recursion that is not a tail call, so it runs out of stack. Its work after
+the call is a call into the runtime, so that no C compiler can make it a loop,
+as clang makes `1 + overflow (n + 1)` one at `-O2` (geng-lang
+`accept/os-stack-crash`). The branch that ends it is never taken before the
+stack runs out.
+-}
+overflow : Int -> Array Int
 overflow n =
-    1 + overflow (n + 1)
+    if n < 0 then
+        []
+
+    else
+        Array.pushLast n (overflow (n + 1))
