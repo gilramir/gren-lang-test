@@ -15,6 +15,7 @@ exposed = [
     "Test.Runner.Failure",
     "Test.Runner.String",
     "Test.Distribution",
+    "Test.Scaling",
     "Expect",
     "Fuzz",
 ]

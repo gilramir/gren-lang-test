@@ -6,6 +6,7 @@ import Fuzz exposing (..)
 import FuzzerTests exposing (fuzzerTests)
 import Helpers exposing (..)
 import RunnerTests
+import ScalingTests exposing (scalingTests)
 import ShrinkingChallengeTests exposing (shrinkingChallenges)
 import Test exposing (..)
 import Test.Distribution
@@ -23,6 +24,7 @@ all =
         , floatWithinTests
         , RunnerTests.all
         , shrinkingChallenges
+        , scalingTests
 
         -- , PerformanceRegressionTests.all -- these are intentionally uncaught failing tests
         ]
