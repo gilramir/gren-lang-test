@@ -1149,7 +1149,9 @@ frequencyHelp functionName fuzzers =
         else
             let
                 allWeightsAreInts =
-                    Array.all (\f -> f.weight == toFloat (Math.round f.weight)) nonzeroFuzzers
+                    -- A weight past the largest Int is not one, though it
+                    -- is whole: Math.round would not answer it.
+                    Array.all (\f -> f.weight <= 2147483647 && f.weight == toFloat (Math.round f.weight)) nonzeroFuzzers
             in
             if allWeightsAreInts then
                 intFrequency (Array.map (\f -> { weight = Math.round f.weight, fuzzer = f.fuzzer }) nonzeroFuzzers)
@@ -1206,12 +1208,11 @@ intFrequency fuzzers =
     else
         when Array.popFirst fuzzers is
             Just { first = fuzz, rest = rest } ->
-                let
-                    weightSum : Int
-                    weightSum =
-                        Array.foldl (\f acc -> f.weight + acc) fuzz.weight rest
-                in
-                rollDice (weightSum - 1) (intFrequencyGenerator fuzz.weight (Array.map .weight rest))
+                -- The roll is an index into fuzzers, so the last index bounds
+                -- it. The weights' sum did, which wraps in a 32-bit Int:
+                -- 2147483647, 2147483647, 3 summed to 1, and half the rolls
+                -- were refused (geng-lang m4-refine.md §RF7.4).
+                rollDice (Array.length fuzzers - 1) (intFrequencyGenerator fuzz.weight (Array.map .weight rest))
                     |> andThen
                         (\i ->
                             fuzzers

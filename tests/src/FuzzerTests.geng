@@ -516,6 +516,27 @@ fuzzerSpecificationTests =
                  , rejects "negative weight"
                     (Fuzz.frequency [ { weight = -1, fuzzer = Fuzz.unit } ])
                     "Fuzz.frequency: No frequency weights can be less than 0."
+                 , doesNotReject "weights that sum past the largest Int"
+                    (Fuzz.frequency
+                        [ { weight = 2147483647, fuzzer = Fuzz.constant 1 }
+                        , { weight = 2147483647, fuzzer = Fuzz.constant 2 }
+                        , { weight = 3, fuzzer = Fuzz.constant 3 }
+                        ]
+                    )
+                 , canGenerateSatisfying "the second of weights that sum past the largest Int"
+                    (Fuzz.frequency
+                        [ { weight = 2147483647, fuzzer = Fuzz.constant 1 }
+                        , { weight = 2147483647, fuzzer = Fuzz.constant 2 }
+                        , { weight = 3, fuzzer = Fuzz.constant 3 }
+                        ]
+                    )
+                    (\n -> n == 2)
+                 , doesNotReject "a whole weight past the largest Int"
+                    (Fuzz.frequency
+                        [ { weight = 4294967296, fuzzer = Fuzz.constant 1 }
+                        , { weight = 1, fuzzer = Fuzz.constant 2 }
+                        ]
+                    )
                  ]
                 )
             , describe "array"
