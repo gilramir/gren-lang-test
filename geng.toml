@@ -1,5 +1,5 @@
 [package]
-name = "github.com/geng-language/test"
+name = "test"
 version = "5.0.0"
 summary = "Write unit and fuzz tests for Geng code."
 license = "BSD-3-Clause"
