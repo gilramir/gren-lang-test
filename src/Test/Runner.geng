@@ -91,7 +91,7 @@ In order to run any fuzz tests that the `Test` may have, it requires a default r
 as an initial `Random.Seed`. `100` is a good run count. To obtain a good random seed, pass a
 random 32-bit integer to `Random.initialSeed`. You can obtain such an integer by running
 `Math.floor(Math.random()*0xFFFFFFFF)` in Node. It's typically fine to hard-code this value into
-your Gren code; it's easy and makes your tests reproducible.
+your Geng code; it's easy and makes your tests reproducible.
 
 -}
 fromTest : Int -> Random.Seed -> Test -> SeededRunners
@@ -158,10 +158,9 @@ a type variable because a `{}` may not cross to an implementation.
 
 On the BEAM the thunk runs in a process of its own whose heap, its stack
 included, is bounded, so that a recursion the BEAM would let grow until the
-machine has no memory is a failure instead (geng-lang `m2-beam-toptier.md`
-D460): 256 MB unless the runner has set another limit. Natively the thunk runs
-inside the runtime's catch, so a `Debug.todo`, an incomplete match or the stack
-exhausted is the failure (geng-lang `m3-closeout.md` D764).
+machine has no memory is a failure instead: 256 MB unless the runner has set
+another limit. Natively the thunk runs inside the runtime's catch, so a
+`Debug.todo`, an incomplete match or the stack exhausted is the failure.
 -}
 @externPure(js, "Test", "runThunkWith")
 @externPure(erlang, "geng_test", "run_thunk_with")
@@ -382,8 +381,7 @@ fnvHashString hash str =
 
 On Geng this is FNV-1a exactly: a `UInt32` multiply keeps the low 32 bits.
 Stock Gren multiplied doubles, which rounds a product past 2^53 before `>>> 0`
-takes its low bits, so the seeds a label hashes to differ from stock's
-(geng-lang `m1b-test.md` §TS2.1).
+takes its low bits, so the seeds a label hashes to differ from stock's.
 -}
 fnvHash : UInt32 -> UInt32 -> UInt32
 fnvHash a b =

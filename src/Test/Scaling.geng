@@ -6,8 +6,7 @@ module Test.Scaling exposing
     , pure
     )
 
-{-| Hold a function to how its work grows: linear, n log n or quadratic
-(geng-lang `m3-cost.md` D755).
+{-| Hold a function to how its work grows: linear, n log n or quadratic.
 
 A test measures the function at three or more sizes, each a few times the
 last, and expects a growth:
@@ -98,9 +97,8 @@ pure f size =
 
 Each step from one point to the next is held to a bound: 1.5 times the step
 the growth predicts for the two sizes, which for sizes four apart is 6 for
-linear, 7 for n log n and 24 for quadratic, the bounds geng-lang's own scaling
-gate holds its probes to. One step past its bound can be noise; the
-expectation fails when two steps in a row are past it.
+linear, 7 for n log n and 24 for quadratic. One step past its bound can be
+noise; the expectation fails when two steps in a row are past it.
 -}
 expect : Growth -> Array Point -> Expectation
 expect growth points =

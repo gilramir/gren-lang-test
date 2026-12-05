@@ -1543,7 +1543,7 @@ rollDice maxValue diceGenerator =
 
 
 {-| `rollDice` over a whole choice. A `RandomRun` holds `UInt32`s, and on Geng a
-choice as large as 2^32 - 1 is not an `Int` (geng-lang `m1b-test.md` §TS2.1).
+choice as large as 2^32 - 1 is not an `Int`.
 -}
 rollDiceChoice : UInt32 -> Random.Generator UInt32 -> Fuzzer UInt32
 rollDiceChoice maxValue diceGenerator =
