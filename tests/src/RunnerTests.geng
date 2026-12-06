@@ -1,273 +1,473 @@
-module RunnerTests exposing (all)
+module RunnerTests exposing (suites)
 
-import Expect
-import Fuzz exposing (..)
-import Helpers exposing (expectPass)
-import Random
-import Test exposing (..)
-import Test.Runner exposing (SeededRunners(..))
-import Test.Runner.Failure
-import UInt32
-
-
-all : Test
-all =
-    Test.concat
-        [ fromTest ]
-
-
-toSeededRunners : Test -> SeededRunners
-toSeededRunners =
-    Test.Runner.fromTest 5 (Random.initialSeed 42)
-
-
-fromTest : Test
-fromTest =
-    describe "TestRunner.fromTest"
-        [ describe "test length"
-            [ fuzz2 int int "only positive tests runs are valid" <|
-                \runs intSeed ->
-                    when Test.Runner.fromTest runs (Random.initialSeed (UInt32.fromIntWrap intSeed)) passing is
-                        Invalid str ->
-                            if runs > 0 then
-                                Expect.fail ("Expected a run count of " ++ String.fromInt runs ++ " to be valid, but was invalid with this message: " ++ inspect str)
-
-                            else
-                                Expect.pass
-
-                        val ->
-                            if runs > 0 then
-                                Expect.pass
-
-                            else
-                                Expect.fail ("Expected a run count of " ++ String.fromInt runs ++ " to be invalid, but was valid with this value: " ++ describeRunners val)
-            , test "an only inside another only has no effect" <|
-                \_ ->
-                    let
-                        seededRunners =
-                            toSeededRunners <|
-                                describe "three tests"
-                                    [ test "passes" expectPass
-                                    , Test.only <|
-                                        describe "two tests"
-                                            [ test "fails" <|
-                                                \_ -> Expect.fail "failed on purpose"
-                                            , Test.only <|
-                                                test "is an only" <|
-                                                    \_ -> Expect.fail "failed on purpose"
-                                            ]
-                                    ]
-                    in
-                    when seededRunners is
-                        Only runners ->
-                            runners
-                                |> Array.length
-                                |> Expect.equal 2
-
-                        val ->
-                            Expect.fail ("Expected SeededRunner to be Only, but was " ++ describeRunners val)
-            , test "a skip inside an only takes effect" <|
-                \_ ->
-                    let
-                        seededRunners =
-                            toSeededRunners <|
-                                describe "three tests"
-                                    [ test "passes" expectPass
-                                    , Test.only <|
-                                        describe "two tests"
-                                            [ test "fails" <|
-                                                \_ -> Expect.fail "failed on purpose"
-                                            , Test.skip <|
-                                                test "is skipped" <|
-                                                    \_ -> Expect.fail "failed on purpose"
-                                            ]
-                                    ]
-                    in
-                    when seededRunners is
-                        Only runners ->
-                            runners
-                                |> Array.length
-                                |> Expect.equal 1
-
-                        val ->
-                            Expect.fail ("Expected SeededRunner to be Only, but was " ++ describeRunners val)
-            , test "an only inside a skip has no effect" <|
-                \_ ->
-                    let
-                        seededRunners =
-                            toSeededRunners <|
-                                describe "three tests"
-                                    [ test "passes" expectPass
-                                    , Test.skip <|
-                                        describe "two tests"
-                                            [ test "fails" <|
-                                                \_ -> Expect.fail "failed on purpose"
-                                            , Test.only <|
-                                                test "is skipped" <|
-                                                    \_ -> Expect.fail "failed on purpose"
-                                            ]
-                                    ]
-                    in
-                    when seededRunners is
-                        Skipping runners ->
-                            runners
-                                |> Array.length
-                                |> Expect.equal 1
-
-                        val ->
-                            Expect.fail ("Expected SeededRunner to be Skipping, but was " ++ describeRunners val)
-            , test "a test that uses only is an Only summary" <|
-                \_ ->
-                    when toSeededRunners (Test.only <| test "passes" expectPass) is
-                        Only runners ->
-                            runners
-                                |> Array.length
-                                |> Expect.equal 1
-
-                        val ->
-                            Expect.fail ("Expected SeededRunner to be Only, but was " ++ describeRunners val)
-            , test "a skip inside another skip has no effect" <|
-                \_ ->
-                    let
-                        seededRunners =
-                            toSeededRunners <|
-                                describe "three tests"
-                                    [ test "passes" expectPass
-                                    , Test.skip <|
-                                        describe "two tests"
-                                            [ test "fails" <|
-                                                \_ -> Expect.fail "failed on purpose"
-                                            , Test.skip <|
-                                                test "is skipped" <|
-                                                    \_ -> Expect.fail "failed on purpose"
-                                            ]
-                                    ]
-                    in
-                    when seededRunners is
-                        Skipping runners ->
-                            runners
-                                |> Array.length
-                                |> Expect.equal 1
-
-                        val ->
-                            Expect.fail ("Expected SeededRunner to be Skipping, but was " ++ describeRunners val)
-            , test "a pair of tests where one uses skip is a Skipping summary" <|
-                \_ ->
-                    let
-                        seededRunners =
-                            toSeededRunners <|
-                                describe "two tests"
-                                    [ test "passes" expectPass
-                                    , Test.skip <|
-                                        test "fails" <|
-                                            \_ -> Expect.fail "failed on purpose"
-                                    ]
-                    in
-                    when seededRunners is
-                        Skipping runners ->
-                            runners
-                                |> Array.length
-                                |> Expect.equal 1
-
-                        val ->
-                            Expect.fail ("Expected SeededRunner to be Skipping, but was " ++ describeRunners val)
-            , test "when all tests are skipped, we get an empty Skipping summary" <|
-                \_ ->
-                    when toSeededRunners (Test.skip <| test "passes" expectPass) is
-                        Skipping runners ->
-                            runners
-                                |> Array.length
-                                |> Expect.equal 0
-
-                        val ->
-                            Expect.fail ("Expected SeededRunner to be Skipping, but was " ++ describeRunners val)
-            , test "a test that does not use only or skip is a Plain summary" <|
-                \_ ->
-                    when toSeededRunners (test "passes" expectPass) is
-                        Plain runners ->
-                            runners
-                                |> Array.length
-                                |> Expect.equal 1
-
-                        val ->
-                            Expect.fail ("Expected SeededRunner to be Plain, but was " ++ describeRunners val)
-            ]
-        , describe "catching exceptions"
-            [ test "when a test runs out of stack, it is turned into a failure" <|
-                \_ ->
-                    -- What it says is the platform's: node's `RangeError`; on
-                    -- the BEAM, which has no stack limit, the heap limit its
-                    -- process is given (geng-lang `m2-beam-toptier.md` D460);
-                    -- natively, the stack exhausted (`m3-closeout.md` D764).
-                    turnedIntoFailure (\_ -> Expect.equal 0 (Array.length (overflow 0)))
-            , test "when a test reaches Debug.todo, it is turned into a failure" <|
-                \_ ->
-                    turnedIntoFailure (\_ -> Debug.todo "a test that crashes")
-            ]
-        ]
-
-
-{-| That a test whose thunk crashes is one failure, saying it threw. -}
-turnedIntoFailure : ({} -> Expect.Expectation) -> Expect.Expectation
-turnedIntoFailure crashes =
-    when toSeededRunners (test "crashes" crashes) is
-        Plain [ runner ] ->
-            when runner.run {} |> Array.first |> Maybe.andThen Test.Runner.getFailureReason is
-                Just { given, description, reason } ->
-                    Expect.all
-                        [ \_ -> Expect.equal Nothing given
-                        , \_ -> Expect.equal Test.Runner.Failure.Custom reason
-                        , \_ ->
-                            description
-                                |> String.startsWith "This test failed because it threw an exception: "
-                                |> Expect.equal True
-                        ]
-                        {}
-
-                Nothing ->
-                    Expect.fail "Expected the test to fail, but it passed"
-
-        Plain runners ->
-            Expect.fail ("Expected SeededRunner to have one runner, but had " ++ (String.fromInt (Array.length runners) ++ " runners"))
-
-        val ->
-            Expect.fail ("Expected SeededRunner to be Plain, but was " ++ describeRunners val)
-
-
-passing : Test
-passing =
-    test "A passing test" expectPass
-
-
-{-| The variant a `SeededRunners` is, for a failure message. It holds functions,
-so on Geng it has no `Inspect` instance and cannot be shown with `inspect`.
+{-| A suite's lifecycle and selection, run inside a test: `gren-unit-node`'s
+own tests, from its commit f45e2e2 (geng-lang `releasing.md` §RL17).
 -}
-describeRunners : SeededRunners -> String
-describeRunners runners =
-    when runners is
-        Plain r ->
-            "Plain, with " ++ String.fromInt (Array.length r) ++ " runners"
 
-        Only r ->
-            "Only, with " ++ String.fromInt (Array.length r) ++ " runners"
-
-        Skipping r ->
-            "Skipping, with " ++ String.fromInt (Array.length r) ++ " runners"
-
-        Invalid message ->
-            "Invalid: " ++ message
+import Test
+import Test.Run
+import Expect exposing (Expectation)
+import Task exposing (Task)
 
 
-{-| Recursion that is not a tail call, so it runs out of stack. Its work after
-the call is a call into the runtime, so that no C compiler can make it a loop,
-as clang makes `1 + overflow (n + 1)` one at `-O2` (geng-lang
-`accept/os-stack-crash`). The branch that ends it is never taken before the
-stack runs out.
+{-| Run an inner suite with all tests selected, then assert on its result.
 -}
-overflow : Int -> Array Int
-overflow n =
-    if n < 0 then
-        []
+runAndCheck : Test.Suite -> (Test.Run.Ran -> Expectation) -> Task String Expectation
+runAndCheck inner check =
+    Test.Run.runSuite (\_ -> True) inner
+        |> Task.mapError never
+        |> Task.map check
 
-    else
-        Array.pushLast n (overflow (n + 1))
+
+lifecycleSuite : Test.Suite
+lifecycleSuite =
+    Test.suite
+        { name = "Runner.Lifecycle"
+        , setUpSuite = Test.noSuiteFixture
+        , tearDownSuite = Test.noTearDown
+        , setUp = Test.noFixture
+        , tearDown = Test.noTearDown
+        , tests = [ Test.test "passing test gives Passed outcome" <|
+                \_ ->
+                    let
+                        inner =
+                            Test.suite
+                                { name = "Inner"
+                                , setUpSuite = Test.noSuiteFixture
+                                , tearDownSuite = Test.noTearDown
+                                , setUp = Test.noFixture
+                                , tearDown = Test.noTearDown
+                                , tests = [ Test.test "ok" <| \_ -> Task.succeed Expect.pass ]
+                                }
+                    in
+                    runAndCheck inner <|
+                        \sr ->
+                            when Array.get 0 sr.tests is
+                                Just r ->
+                                    Expect.equal Test.Run.Passed r.outcome
+
+                                Nothing ->
+                                    Expect.fail "expected one result"
+            , Test.test "failed assertion gives Failed outcome" <|
+                \_ ->
+                    let
+                        inner =
+                            Test.suite
+                                { name = "Inner"
+                                , setUpSuite = Test.noSuiteFixture
+                                , tearDownSuite = Test.noTearDown
+                                , setUp = Test.noFixture
+                                , tearDown = Test.noTearDown
+                                , tests = [ Test.test "bad" <| \_ -> Task.succeed (Expect.equal 1 2) ]
+                                }
+                    in
+                    runAndCheck inner <|
+                        \sr ->
+                            when Array.get 0 sr.tests is
+                                Just r ->
+                                    when r.outcome is
+                                        Test.Run.Failed _ ->
+                                            Expect.pass
+
+                                        _ ->
+                                            Expect.fail "expected Failed outcome"
+
+                                Nothing ->
+                                    Expect.fail "expected one result"
+            , Test.test "task error in body gives Errored with the error string" <|
+                \_ ->
+                    let
+                        inner =
+                            Test.suite
+                                { name = "Inner"
+                                , setUpSuite = Test.noSuiteFixture
+                                , tearDownSuite = Test.noTearDown
+                                , setUp = Test.noFixture
+                                , tearDown = Test.noTearDown
+                                , tests = [ Test.test "throws" <| \_ -> Task.fail "boom" ]
+                                }
+                    in
+                    runAndCheck inner <|
+                        \sr ->
+                            when Array.get 0 sr.tests is
+                                Just r ->
+                                    Expect.equal (Test.Run.Errored "boom") r.outcome
+
+                                Nothing ->
+                                    Expect.fail "expected one result"
+            , Test.test "setUp failure gives Errored with setUp: prefix" <|
+                \_ ->
+                    let
+                        inner =
+                            Test.suite
+                                { name = "Inner"
+                                , setUpSuite = Test.noSuiteFixture
+                                , tearDownSuite = Test.noTearDown
+                                , setUp = \_ -> Task.fail "setUp blew up"
+                                , tearDown = Test.noTearDown
+                                , tests = [ Test.test "unreachable" <| \_ -> Task.succeed Expect.pass ]
+                                }
+                    in
+                    runAndCheck inner <|
+                        \sr ->
+                            when Array.get 0 sr.tests is
+                                Just r ->
+                                    when r.outcome is
+                                        Test.Run.Errored msg ->
+                                            Expect.equal True (String.startsWith "setUp:" msg)
+
+                                        _ ->
+                                            Expect.fail "expected Errored outcome"
+
+                                Nothing ->
+                                    Expect.fail "expected one result"
+            , Test.test "tearDown failure on passing test gives Errored with tearDown: prefix" <|
+                \_ ->
+                    let
+                        inner =
+                            Test.suite
+                                { name = "Inner"
+                                , setUpSuite = Test.noSuiteFixture
+                                , tearDownSuite = Test.noTearDown
+                                , setUp = Test.noFixture
+                                , tearDown = \_ -> Task.fail "cleanup failed"
+                                , tests = [ Test.test "passes" <| \_ -> Task.succeed Expect.pass ]
+                                }
+                    in
+                    runAndCheck inner <|
+                        \sr ->
+                            when Array.get 0 sr.tests is
+                                Just r ->
+                                    when r.outcome is
+                                        Test.Run.Errored msg ->
+                                            Expect.equal True (String.startsWith "tearDown:" msg)
+
+                                        _ ->
+                                            Expect.fail "expected Errored outcome (tearDown ran)"
+
+                                Nothing ->
+                                    Expect.fail "expected one result"
+            , Test.test "tearDown failure does not bury original Failed" <|
+                \_ ->
+                    let
+                        inner =
+                            Test.suite
+                                { name = "Inner"
+                                , setUpSuite = Test.noSuiteFixture
+                                , tearDownSuite = Test.noTearDown
+                                , setUp = Test.noFixture
+                                , tearDown = \_ -> Task.fail "cleanup noise"
+                                , tests = [ Test.test "fails assertion" <| \_ -> Task.succeed (Expect.equal 1 2) ]
+                                }
+                    in
+                    runAndCheck inner <|
+                        \sr ->
+                            when Array.get 0 sr.tests is
+                                Just r ->
+                                    when r.outcome is
+                                        Test.Run.Failed _ ->
+                                            Expect.pass
+
+                                        _ ->
+                                            Expect.fail "original Failed should win over tearDown error"
+
+                                Nothing ->
+                                    Expect.fail "expected one result"
+            , Test.test "tearDown failure does not bury original Errored" <|
+                \_ ->
+                    let
+                        inner =
+                            Test.suite
+                                { name = "Inner"
+                                , setUpSuite = Test.noSuiteFixture
+                                , tearDownSuite = Test.noTearDown
+                                , setUp = Test.noFixture
+                                , tearDown = \_ -> Task.fail "cleanup noise"
+                                , tests = [ Test.test "errors" <| \_ -> Task.fail "body error" ]
+                                }
+                    in
+                    runAndCheck inner <|
+                        \sr ->
+                            when Array.get 0 sr.tests is
+                                Just r ->
+                                    Expect.equal (Test.Run.Errored "body error") r.outcome
+
+                                Nothing ->
+                                    Expect.fail "expected one result"
+            , Test.test "setUpSuite failure marks every test Errored" <|
+                \_ ->
+                    let
+                        inner =
+                            Test.suite
+                                { name = "Inner"
+                                , setUpSuite = Task.fail "suite setup exploded"
+                                , tearDownSuite = Test.noTearDown
+                                , setUp = Test.noFixture
+                                , tearDown = Test.noTearDown
+                                , tests = [ Test.test "a" <| \_ -> Task.succeed Expect.pass
+                                    , Test.test "b" <| \_ -> Task.succeed Expect.pass
+                                    ]
+                                }
+                    in
+                    runAndCheck inner <|
+                        \sr ->
+                            Expect.all
+                                [ \_ ->
+                                        Expect.equal 2 (Array.length sr.tests)
+                                , \_ ->
+                                        sr.tests
+                                            |> Array.all
+                                                (\r ->
+                                                    when r.outcome is
+                                                        Test.Run.Errored _ ->
+                                                            True
+
+                                                        _ ->
+                                                            False
+                                                )
+                                            |> Expect.equal True
+                                , \_ ->
+                                        Expect.notEqual Nothing sr.suiteError
+                                ]
+                                {}
+            , Test.test "setUpSuite failure sets suiteError with setUpSuite prefix" <|
+                \_ ->
+                    let
+                        inner =
+                            Test.suite
+                                { name = "Inner"
+                                , setUpSuite = Task.fail "suite setup exploded"
+                                , tearDownSuite = Test.noTearDown
+                                , setUp = Test.noFixture
+                                , tearDown = Test.noTearDown
+                                , tests = [ Test.test "a" <| \_ -> Task.succeed Expect.pass ]
+                                }
+                    in
+                    runAndCheck inner <|
+                        \sr ->
+                            when sr.suiteError is
+                                Just msg ->
+                                    Expect.equal True (String.startsWith "setUpSuite:" msg)
+
+                                Nothing ->
+                                    Expect.fail "expected suiteError to be set"
+            , Test.test "tearDownSuite failure sets suiteError, test results preserved" <|
+                \_ ->
+                    let
+                        inner =
+                            Test.suite
+                                { name = "Inner"
+                                , setUpSuite = Test.noSuiteFixture
+                                , tearDownSuite = \_ -> Task.fail "teardown boom"
+                                , setUp = Test.noFixture
+                                , tearDown = Test.noTearDown
+                                , tests = [ Test.test "passes" <| \_ -> Task.succeed Expect.pass ]
+                                }
+                    in
+                    runAndCheck inner <|
+                        \sr ->
+                            Expect.all
+                                [ \_ ->
+                                        Expect.equal 1 (Array.length sr.tests)
+                                , \_ ->
+                                        when Array.get 0 sr.tests is
+                                            Just r ->
+                                                Expect.equal Test.Run.Passed r.outcome
+
+                                            Nothing ->
+                                                Expect.fail "expected one result"
+                                , \_ ->
+                                        when sr.suiteError is
+                                            Just msg ->
+                                                Expect.equal True (String.startsWith "tearDownSuite:" msg)
+
+                                            Nothing ->
+                                                Expect.fail "expected suiteError to be set"
+                                ]
+                                {}
+            , Test.test "tests run in declaration order" <|
+                \_ ->
+                    let
+                        inner =
+                            Test.suite
+                                { name = "Inner"
+                                , setUpSuite = Test.noSuiteFixture
+                                , tearDownSuite = Test.noTearDown
+                                , setUp = Test.noFixture
+                                , tearDown = Test.noTearDown
+                                , tests = [ Test.test "first" <| \_ -> Task.succeed Expect.pass
+                                    , Test.test "second" <| \_ -> Task.succeed Expect.pass
+                                    , Test.test "third" <| \_ -> Task.succeed Expect.pass
+                                    ]
+                                }
+                    in
+                    runAndCheck inner <|
+                        \sr ->
+                            Expect.equal
+                                [ "first", "second", "third" ]
+                                (Array.map (\r -> r.name) sr.tests)
+            , Test.test "result carries suite name" <|
+                \_ ->
+                    let
+                        inner =
+                            Test.suite
+                                { name = "MySuite"
+                                , setUpSuite = Test.noSuiteFixture
+                                , tearDownSuite = Test.noTearDown
+                                , setUp = Test.noFixture
+                                , tearDown = Test.noTearDown
+                                , tests = [ Test.test "t" <| \_ -> Task.succeed Expect.pass ]
+                                }
+                    in
+                    runAndCheck inner <|
+                        \sr ->
+                            Expect.equal "MySuite" sr.suite
+            , Test.test "fixture value flows from setUp to body and tearDown" <|
+                \_ ->
+                    -- setUp produces 42; body checks it arrived; tearDown checks it too
+                    -- (tearDown failure would surface as Errored, catching a bad value)
+                    let
+                        inner =
+                            Test.suite
+                                { name = "Inner"
+                                , setUpSuite = Test.noSuiteFixture
+                                , tearDownSuite = Test.noTearDown
+                                , setUp = \_ -> Task.succeed 42
+                                , tearDown = \n ->
+                                    if n == 42 then
+                                        Task.succeed {}
+
+                                    else
+                                        Task.fail "tearDown got wrong fixture"
+                                , tests = [ Test.test "fixture" <|
+                                        \n ->
+                                            Task.succeed (Expect.equal 42 n)
+                                    ]
+                                }
+                    in
+                    runAndCheck inner <|
+                        \sr ->
+                            when Array.get 0 sr.tests is
+                                Just r ->
+                                    Expect.equal Test.Run.Passed r.outcome
+
+                                Nothing ->
+                                    Expect.fail "expected one result"
+            ]
+        }
+
+
+selectionSuite : Test.Suite
+selectionSuite =
+    Test.suite
+        { name = "Runner.Selection"
+        , setUpSuite = Test.noSuiteFixture
+        , tearDownSuite = Test.noTearDown
+        , setUp = Test.noFixture
+        , tearDown = Test.noTearDown
+        , tests = [ Test.test "unfiltered run selects all tests" <|
+                \_ ->
+                    let
+                        inner =
+                            Test.suite
+                                { name = "S"
+                                , setUpSuite = Test.noSuiteFixture
+                                , tearDownSuite = Test.noTearDown
+                                , setUp = Test.noFixture
+                                , tearDown = Test.noTearDown
+                                , tests = [ Test.test "a" <| \_ -> Task.succeed Expect.pass
+                                    , Test.test "b" <| \_ -> Task.succeed Expect.pass
+                                    ]
+                                }
+                    in
+                    Test.Run.runSuite (\_ -> True) inner
+                        |> Task.mapError never
+                        |> Task.map (\sr -> Expect.equal 2 (Array.length sr.tests))
+            , Test.test "deselected tests produce no results" <|
+                \_ ->
+                    let
+                        inner =
+                            Test.suite
+                                { name = "S"
+                                , setUpSuite = Test.noSuiteFixture
+                                , tearDownSuite = Test.noTearDown
+                                , setUp = Test.noFixture
+                                , tearDown = Test.noTearDown
+                                , tests = [ Test.test "selected" <| \_ -> Task.succeed Expect.pass
+                                    , Test.test "skipped" <| \_ -> Task.succeed (Expect.fail "should not run")
+                                    ]
+                                }
+                    in
+                    Test.Run.runSuite (\name -> name == "S / selected") inner
+                        |> Task.mapError never
+                        |> Task.map
+                            (\sr ->
+                                Expect.all
+                                    [ \_ -> Expect.equal 1 (Array.length sr.tests)
+                                    , \_ ->
+                                            when Array.get 0 sr.tests is
+                                                Just r ->
+                                                    Expect.equal "selected" r.name
+
+                                                Nothing ->
+                                                    Expect.fail "expected one result"
+                                    ]
+                                    {}
+                            )
+            , Test.test "fully deselected suite skips setUpSuite" <|
+                \_ ->
+                    -- setUpSuite would fail if it ran; the empty-selection short-circuit prevents it
+                    let
+                        inner =
+                            Test.suite
+                                { name = "S"
+                                , setUpSuite = Task.fail "setUpSuite should not run"
+                                , tearDownSuite = Test.noTearDown
+                                , setUp = Test.noFixture
+                                , tearDown = Test.noTearDown
+                                , tests = [ Test.test "any" <| \_ -> Task.succeed Expect.pass ]
+                                }
+                    in
+                    Test.Run.runSuite (\_ -> False) inner
+                        |> Task.mapError never
+                        |> Task.map
+                            (\sr ->
+                                Expect.all
+                                    [ \_ -> Expect.equal 0 (Array.length sr.tests)
+                                    , \_ -> Expect.equal Nothing sr.suiteError
+                                    ]
+                                    {}
+                            )
+            , Test.test "selection uses the qualified name, Suite / test" <|
+                \_ ->
+                    let
+                        inner =
+                            Test.suite
+                                { name = "MySuite"
+                                , setUpSuite = Test.noSuiteFixture
+                                , tearDownSuite = Test.noTearDown
+                                , setUp = Test.noFixture
+                                , tearDown = Test.noTearDown
+                                , tests = [ Test.test "alpha" <| \_ -> Task.succeed Expect.pass
+                                    , Test.test "beta" <| \_ -> Task.succeed Expect.pass
+                                    ]
+                                }
+                    in
+                    Test.Run.runSuite (\name -> name == "MySuite / beta") inner
+                        |> Task.mapError never
+                        |> Task.map
+                            (\sr ->
+                                when Array.get 0 sr.tests is
+                                    Just r ->
+                                        Expect.equal "beta" r.name
+
+                                    Nothing ->
+                                        Expect.fail "expected one result"
+                            )
+            ]
+        }
+
+
+suites : Array Test.Suite
+suites =
+    [ lifecycleSuite, selectionSuite ]

@@ -25,7 +25,7 @@ import Expect exposing (Expectation)
 import Fuzz exposing (Fuzzer)
 import Random
 import Test exposing (Test)
-import Test.Runner exposing (Runner, SeededRunners)
+import Test.Runner exposing (Runner)
 import Test.Runner.Failure exposing (Reason)
 import UInt32
 
@@ -44,7 +44,7 @@ expectSimplifiesTo label a =
     Expect.equal True a |> Expect.onFail label
 
 
-testSimplifyingWith : { runs : Int } -> Test -> Test
+testSimplifyingWith : { runs : Int } -> Test {} -> Test {}
 testSimplifyingWith { runs } test =
     let
         handleFailure { given, description } =
@@ -70,7 +70,6 @@ testSimplifyingWith { runs } test =
         runners =
             test
                 |> Test.Runner.fromTest runs seed
-                |> getRunners
     in
     when runners is
         [ runner ] ->
@@ -80,18 +79,17 @@ testSimplifyingWith { runs } test =
                         |> Array.first
                         |> Maybe.withDefault "No labels??"
             in
-            Test.test label <|
-                \_ ->
-                    runner.run {}
-                        |> Array.first
-                        |> Maybe.map (passToFail handleFailure)
-                        |> Maybe.withDefault (Expect.fail "Somehow `testSimplifyingWith` had multiple tests inside")
+            Test.pure label <| \_ ->
+                runner.run {}
+                    |> Array.first
+                    |> Maybe.map (passToFail handleFailure)
+                    |> Maybe.withDefault (Expect.fail "Somehow `testSimplifyingWith` had multiple tests inside")
 
         _ ->
             Debug.todo "Unexpected number of test runners in `testSimplifyingWith`"
 
 
-testFailingWith : { runs : Int } -> Test -> Test
+testFailingWith : { runs : Int } -> Test {} -> Test {}
 testFailingWith { runs } test =
     let
         handleFailure { given, description } =
@@ -113,7 +111,6 @@ testFailingWith { runs } test =
         runners =
             test
                 |> Test.Runner.fromTest runs seed
-                |> getRunners
     in
     when runners is
         [ runner ] ->
@@ -123,12 +120,11 @@ testFailingWith { runs } test =
                         |> Array.first
                         |> Maybe.withDefault "No labels??"
             in
-            Test.test label <|
-                \_ ->
-                    runner.run {}
-                        |> Array.first
-                        |> Maybe.map (passToFail handleFailure)
-                        |> Maybe.withDefault (Expect.fail "Somehow `testFailingWith` had multiple tests inside")
+            Test.pure label <| \_ ->
+                runner.run {}
+                    |> Array.first
+                    |> Maybe.map (passToFail handleFailure)
+                    |> Maybe.withDefault (Expect.fail "Somehow `testFailingWith` had multiple tests inside")
 
         _ ->
             Debug.todo "Unexpected number of test runners in `testFailingWith`"
@@ -157,7 +153,7 @@ expectToFail expectation =
             Expect.pass
 
 
-expectTestToFail : Test -> Expectation
+expectTestToFail : Test {} -> Expectation
 expectTestToFail test =
     let
         seed =
@@ -165,7 +161,6 @@ expectTestToFail test =
     in
     test
         |> Test.Runner.fromTest 100 seed
-        |> getRunners
         |> Array.mapAndFlatten (\{ run } -> run {})
         |> Array.map (\expectation {} -> expectToFail expectation)
         |> (\expectations -> Expect.all expectations {})
@@ -175,8 +170,7 @@ passToFail :
     ({ reason : Reason
      , description : String
      , given : Maybe String
-     }
-     -> Result String {}
+     } -> Result String {}
     )
     -> Expectation
     -> Expectation
@@ -196,22 +190,6 @@ passToFail f expectation =
 
         Err message ->
             Expect.fail message
-
-
-getRunners : SeededRunners -> Array Runner
-getRunners seededRunners =
-    when seededRunners is
-        Test.Runner.Plain runners ->
-            runners
-
-        Test.Runner.Only runners ->
-            runners
-
-        Test.Runner.Skipping runners ->
-            runners
-
-        Test.Runner.Invalid _ ->
-            []
 
 
 {-| get a good distribution of random seeds, and don't simplify our seeds!
@@ -258,12 +236,12 @@ different a b =
                 |> Expect.onFail "expected only one argument to fail"
 
 
-passes : (Eq a, Inspect a) => String -> Fuzzer a -> (a -> Bool) -> Test
+passes : (Eq a, Inspect a) => String -> Fuzzer a -> (a -> Bool) -> Test {}
 passes label fuzzer fn =
     passesWith defaultRuns label fuzzer fn
 
 
-passesWith : (Eq a, Inspect a) => { runs : Int } -> String -> Fuzzer a -> (a -> Bool) -> Test
+passesWith : (Eq a, Inspect a) => { runs : Int } -> String -> Fuzzer a -> (a -> Bool) -> Test {}
 passesWith { runs } label fuzzer fn =
     Test.fuzzWith
         { runs = runs
@@ -274,12 +252,12 @@ passesWith { runs } label fuzzer fn =
         (fn >> Expect.equal True)
 
 
-canGenerateSatisfying : (Eq a, Inspect a) => String -> Fuzzer a -> (a -> Bool) -> Test
+canGenerateSatisfying : (Eq a, Inspect a) => String -> Fuzzer a -> (a -> Bool) -> Test {}
 canGenerateSatisfying label fuzzer fn =
     canGenerateSatisfyingWith defaultRuns label fuzzer fn
 
 
-canGenerateSatisfyingWith : (Eq a, Inspect a) => { runs : Int } -> String -> Fuzzer a -> (a -> Bool) -> Test
+canGenerateSatisfyingWith : (Eq a, Inspect a) => { runs : Int } -> String -> Fuzzer a -> (a -> Bool) -> Test {}
 canGenerateSatisfyingWith runs label fuzzer fn =
     testFailingWith runs <|
         Test.fuzz fuzzer
@@ -290,12 +268,12 @@ canGenerateSatisfyingWith runs label fuzzer fn =
             )
 
 
-cannotGenerateSatisfying : (Eq a, Inspect a) => String -> Fuzzer a -> (a -> Bool) -> Test
+cannotGenerateSatisfying : (Eq a, Inspect a) => String -> Fuzzer a -> (a -> Bool) -> Test {}
 cannotGenerateSatisfying label fuzzer fn =
     cannotGenerateSatisfyingWith defaultRuns label fuzzer fn
 
 
-cannotGenerateSatisfyingWith : (Eq a, Inspect a) => { runs : Int } -> String -> Fuzzer a -> (a -> Bool) -> Test
+cannotGenerateSatisfyingWith : (Eq a, Inspect a) => { runs : Int } -> String -> Fuzzer a -> (a -> Bool) -> Test {}
 cannotGenerateSatisfyingWith runs label fuzzer fn =
     passesWith runs
         ("Cannot generate satisfying: " ++ label)
@@ -303,7 +281,7 @@ cannotGenerateSatisfyingWith runs label fuzzer fn =
         (not << fn)
 
 
-cannotGenerate : (Eq a, Inspect a) => a -> Fuzzer a -> Test
+cannotGenerate : (Eq a, Inspect a) => a -> Fuzzer a -> Test {}
 cannotGenerate value fuzzer =
     let
         valueString =
@@ -314,12 +292,12 @@ cannotGenerate value fuzzer =
         (\v -> v /= value)
 
 
-canGenerate : (Eq a, Inspect a) => a -> Fuzzer a -> Test
+canGenerate : (Eq a, Inspect a) => a -> Fuzzer a -> Test {}
 canGenerate value fuzzer =
     canGenerateWith defaultRuns value fuzzer
 
 
-canGenerateWith : (Eq a, Inspect a) => { runs : Int } -> a -> Fuzzer a -> Test
+canGenerateWith : (Eq a, Inspect a) => { runs : Int } -> a -> Fuzzer a -> Test {}
 canGenerateWith runs value fuzzer =
     let
         valueString =
@@ -334,12 +312,12 @@ canGenerateWith runs value fuzzer =
             )
 
 
-simplifiesTowards : (Eq a, Inspect a) => String -> a -> Fuzzer a -> (a -> Bool) -> Test
+simplifiesTowards : (Eq a, Inspect a) => String -> a -> Fuzzer a -> (a -> Bool) -> Test {}
 simplifiesTowards =
     simplifiesTowardsWith defaultRuns
 
 
-simplifiesTowardsWith : (Eq a, Inspect a) => { runs : Int } -> String -> a -> Fuzzer a -> (a -> Bool) -> Test
+simplifiesTowardsWith : (Eq a, Inspect a) => { runs : Int } -> String -> a -> Fuzzer a -> (a -> Bool) -> Test {}
 simplifiesTowardsWith runs label value fuzzer fn =
     let
         valueString =
@@ -354,12 +332,12 @@ simplifiesTowardsWith runs label value fuzzer fn =
             )
 
 
-simplifiesTowardsMany : (Eq a, Inspect a) => String -> Array a -> Fuzzer a -> (a -> Bool) -> Test
+simplifiesTowardsMany : (Eq a, Inspect a) => String -> Array a -> Fuzzer a -> (a -> Bool) -> Test {}
 simplifiesTowardsMany =
     simplifiesTowardsManyWith defaultRuns
 
 
-simplifiesTowardsManyWith : (Eq a, Inspect a) => { runs : Int } -> String -> Array a -> Fuzzer a -> (a -> Bool) -> Test
+simplifiesTowardsManyWith : (Eq a, Inspect a) => { runs : Int } -> String -> Array a -> Fuzzer a -> (a -> Bool) -> Test {}
 simplifiesTowardsManyWith runs label values fuzzer fn =
     let
         valuesString =
@@ -376,20 +354,19 @@ simplifiesTowardsManyWith runs label values fuzzer fn =
             )
 
 
-rejects : String -> Fuzzer a -> String -> Test
+rejects : String -> Fuzzer a -> String -> Test {}
 rejects label fuzzer expectedReason =
-    Test.fuzz randomSeedFuzzer ("Rejects: " ++ label) <|
-        \seedNumber ->
-            when Random.step (Test.Runner.fuzz fuzzer) (Random.initialSeed seedNumber) is
-                { value = Err reason } ->
-                    reason
-                        |> Expect.equal expectedReason
+    Test.fuzz randomSeedFuzzer ("Rejects: " ++ label) <| \seedNumber ->
+        when Random.step (Test.Runner.fuzz fuzzer) (Random.initialSeed seedNumber) is
+            { value = Err reason } ->
+                reason
+                    |> Expect.equal expectedReason
 
-                _ ->
-                    Expect.fail "Fuzzer generated a value instead of being marked as invalid"
+            _ ->
+                Expect.fail "Fuzzer generated a value instead of being marked as invalid"
 
 
-doesNotReject : (Eq a, Inspect a) => String -> Fuzzer a -> Test
+doesNotReject : (Eq a, Inspect a) => String -> Fuzzer a -> Test {}
 doesNotReject label fuzzer =
     passes ("Does not reject: " ++ label)
         fuzzer

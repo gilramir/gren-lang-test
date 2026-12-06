@@ -5,23 +5,21 @@ import Expect exposing (Expectation)
 import Fuzz exposing (..)
 import Helpers exposing (..)
 import Int64
+import Math
 import Random exposing (Generator)
 import Test exposing (..)
 import Test.Distribution
 import Test.Runner exposing (Simplifiable)
-import Math
 
 
-fuzzerTests : Test
+fuzzerTests : Test {}
 fuzzerTests =
-    describe "Fuzzer tests"
-        [ describe "FuzzN (uses use pair or triple) testing string length properties"
-            [ fuzz2 string string "fuzz2" <|
-                \a b ->
-                    testStringLengthIsPreserved [ a, b ]
-            , fuzz3 string string string "fuzz3" <|
-                \a b c ->
-                    testStringLengthIsPreserved [ a, b, c ]
+    group "Fuzzer tests"
+        [ group "FuzzN (uses use pair or triple) testing string length properties"
+            [ fuzz2 string string "fuzz2" <| \a b ->
+                testStringLengthIsPreserved [ a, b ]
+            , fuzz3 string string string "fuzz3" <| \a b c ->
+                testStringLengthIsPreserved [ a, b, c ]
             ]
         , testRunnerModuleTests
         , fuzzerSpecificationTests
@@ -29,84 +27,82 @@ fuzzerTests =
         ]
 
 
-testRunnerModuleTests : Test
+testRunnerModuleTests : Test {}
 testRunnerModuleTests =
-    describe "Test.Runner.{fuzz,simplify}"
-        [ fuzz randomSeedFuzzer "Claim there are no even numbers" <|
-            \seedNumber ->
-                let
-                    seed =
-                        Random.initialSeed seedNumber
+    group "Test.Runner.{fuzz,simplify}"
+        [ fuzz randomSeedFuzzer "Claim there are no even numbers" <| \seedNumber ->
+            let
+                seed =
+                    Random.initialSeed seedNumber
 
-                    -- fuzzer is guaranteed to produce an even number
-                    fuzzer : Fuzzer Int
-                    fuzzer =
-                        Fuzz.intRange 1 10000
-                            |> Fuzz.map ((*) 2)
+                -- fuzzer is guaranteed to produce an even number
+                fuzzer : Fuzzer Int
+                fuzzer =
+                    Fuzz.intRange 1 10000
+                        |> Fuzz.map ((*) 2)
 
-                    getExpectation : Int -> Expectation
-                    getExpectation n =
-                        modBy 2 n
-                            |> Expect.notEqual 0
+                getExpectation : Int -> Expectation
+                getExpectation n =
+                    modBy 2 n
+                        |> Expect.notEqual 0
 
-                    finalValue : Maybe Int
-                    finalValue =
-                        (when pair fuzzer seed |> Maybe.andThen (Test.Runner.simplify getExpectation) is
-                            Nothing ->
-                                -- couldn't simplify (generated the minimal value straight away)
-                                pair fuzzer seed
+                finalValue : Maybe Int
+                finalValue =
+                    (when pair fuzzer seed |> Maybe.andThen (Test.Runner.simplify getExpectation) is
+                        Nothing ->
+                            -- couldn't simplify (generated the minimal value straight away)
+                            pair fuzzer seed
 
-                            Just fullySimplified ->
-                                Just fullySimplified
-                        )
-                            |> Maybe.map .value
-                in
-                finalValue
-                    |> Expect.equal (Just 2)
-        , fuzz randomSeedFuzzer "No strings contain the letter e" <|
-            \seedNumber ->
-                let
-                    seed =
-                        Random.initialSeed seedNumber
+                        Just fullySimplified ->
+                            Just fullySimplified
+                    )
+                        |> Maybe.map .value
+            in
+            finalValue
+                |> Expect.equal (Just 2)
+        , fuzz randomSeedFuzzer "No strings contain the letter e" <| \seedNumber ->
+            let
+                seed =
+                    Random.initialSeed seedNumber
 
-                    -- fuzzer is guaranteed to produce a string with the letter e
-                    fuzzer : Fuzzer String
-                    fuzzer =
-                        map2 (\pre suf -> pre ++ "e" ++ suf) string string
+                -- fuzzer is guaranteed to produce a string with the letter e
+                fuzzer : Fuzzer String
+                fuzzer =
+                    map2 (\pre suf -> pre ++ "e" ++ suf) string string
 
-                    getExpectation : String -> Expectation
-                    getExpectation string =
-                        if String.contains "e" string then
-                            Expect.fail "String had 'e' in it"
+                getExpectation : String -> Expectation
+                getExpectation string =
+                    if String.contains "e" string then
+                        Expect.fail "String had 'e' in it"
 
-                        else
-                            Expect.pass
+                    else
+                        Expect.pass
 
-                    finalValue : Maybe String
-                    finalValue =
-                        (when pair fuzzer seed |> Maybe.andThen (Test.Runner.simplify getExpectation) is
-                            Nothing ->
-                                -- couldn't simplify (generated the minimal value straight away)
-                                pair fuzzer seed
- 
-                            Just fullySimplified ->
-                                Just fullySimplified
-                        )
-                            |> Maybe.map .value
-                in
-                finalValue
-                    |> Maybe.map (Expect.equal "e")
-                    |> Maybe.withDefault (Expect.fail "no final value")
+                finalValue : Maybe String
+                finalValue =
+                    (when pair fuzzer seed |> Maybe.andThen (Test.Runner.simplify getExpectation) is
+                        Nothing ->
+                            -- couldn't simplify (generated the minimal value straight away)
+                            pair fuzzer seed
+
+                        Just fullySimplified ->
+                            Just fullySimplified
+                    )
+                        |> Maybe.map .value
+            in
+            finalValue
+                |> Maybe.map (Expect.equal "e")
+                |> Maybe.withDefault (Expect.fail "no final value")
         ]
 
 
-fuzzerSpecificationTests : Test
+fuzzerSpecificationTests : Test {}
 fuzzerSpecificationTests =
-    Test.describe "Fuzz.*"
-        [ describe "Tough examples"
+    Test.group "Fuzz.*"
+        [ group "Tough examples"
             [ simplifiesTowardsWith { runs = 5000 }
                 "redistributed additive pair"
-                { first =  1, second = 1000 }
+                { first = 1, second = 1000 }
                 (Fuzz.pair
                     (Fuzz.intRange 0 1000)
                     (Fuzz.intRange 0 1000)
@@ -136,21 +132,21 @@ fuzzerSpecificationTests =
                 )
                 (\array -> Array.foldl (+) 0 array <= 1000)
             ]
-        , describe "Fuzzers"
-            [ describe "bool"
+        , group "Fuzzers"
+            [ group "bool"
                 [ canGenerate False Fuzz.bool
                 , canGenerate True Fuzz.bool
                 , simplifiesTowards "simplest" False Fuzz.bool fullySimplify
                 , simplifiesTowards "next simplest" True Fuzz.bool (\v -> v == False)
                 ]
-            , describe "order"
+            , group "order"
                 [ canGenerate LT Fuzz.order
                 , canGenerate EQ Fuzz.order
                 , canGenerate GT Fuzz.order
                 , simplifiesTowards "simplest" LT Fuzz.order fullySimplify
                 , simplifiesTowards "next simplest" EQ Fuzz.order (\x -> x == LT)
                 ]
-            , describe "constant"
+            , group "constant"
                 [ passes "Returns what you give it - Int"
                     (Fuzz.constant 42)
                     (\v -> v == 42)
@@ -162,13 +158,13 @@ fuzzerSpecificationTests =
                     (\v -> v == True)
                 , simplifiesTowards "42" 42 (Fuzz.constant 42) fullySimplify
                 ]
-            , describe "maybe"
+            , group "maybe"
                 [ canGenerateSatisfying "Just" (Fuzz.maybe Fuzz.unit) ((/=) Nothing)
                 , canGenerateSatisfying "Nothing" (Fuzz.maybe Fuzz.unit) ((==) Nothing)
                 , simplifiesTowards "simplest" Nothing (Fuzz.maybe Fuzz.int) fullySimplify
                 , simplifiesTowards "non-Nothing" (Just 0) (Fuzz.maybe Fuzz.int) (\x -> x == Nothing)
                 ]
-            , describe "result"
+            , group "result"
                 [ canGenerateSatisfying "Ok"
                     (Fuzz.result Fuzz.unit Fuzz.unit)
                     (Result.toMaybe >> (/=) Nothing)
@@ -184,19 +180,19 @@ fuzzerSpecificationTests =
                     (Fuzz.result Fuzz.int Fuzz.int)
                     (\x -> Result.toMaybe x == Nothing)
                 ]
-            , describe "pair"
+            , group "pair"
                 [ simplifiesTowards "Every pair of ints has a zero"
                     { first = 1, second = 1 }
                     (Fuzz.pair Fuzz.int Fuzz.int)
                     (\{ first = i, second = j } -> (i == 0) || (j == 0))
                 ]
-            , describe "triple"
+            , group "triple"
                 [ simplifiesTowards "Every triple of ints has a zero"
                     { first = 1, second = 1, third = 1 }
                     (Fuzz.triple Fuzz.int Fuzz.int Fuzz.int)
                     (\{ first = i, second = j, third = k } -> (i == 0) || (j == 0) || (k == 0))
                 ]
-            , describe "map"
+            , group "map"
                 (let
                     fuzzer : Fuzzer Int
                     fuzzer =
@@ -208,18 +204,18 @@ fuzzerSpecificationTests =
                  , simplifiesTowards "non-zero" 2 fuzzer (\n -> n == 0)
                  ]
                 )
-            , describe "intRange"
-                [ describe "lo >= 0 (all non-negative)"
+            , group "intRange"
+                [ group "lo >= 0 (all non-negative)"
                     [ canGenerateWith { runs = 3000 } 1 (Fuzz.intRange 1 20)
                     , canGenerateWith { runs = 3000 } 10 (Fuzz.intRange 1 20)
                     , canGenerateWith { runs = 3000 } 20 (Fuzz.intRange 1 20)
                     ]
-                , describe "hi <= 0 (all non-positive)"
+                , group "hi <= 0 (all non-positive)"
                     [ canGenerateWith { runs = 3000 } -20 (Fuzz.intRange -20 -1)
                     , canGenerateWith { runs = 3000 } -10 (Fuzz.intRange -20 -1)
                     , canGenerateWith { runs = 3000 } -1 (Fuzz.intRange -20 -1)
                     ]
-                , describe "mixed case (lo < 0 && hi > 0)"
+                , group "mixed case (lo < 0 && hi > 0)"
                     [ canGenerateWith { runs = 3000 } -20 (Fuzz.intRange -20 20)
                     , canGenerateWith { runs = 3000 } -10 (Fuzz.intRange -20 20)
                     , canGenerateWith { runs = 3000 } 0 (Fuzz.intRange -20 20)
@@ -258,7 +254,7 @@ fuzzerSpecificationTests =
                     (Fuzz.intRange Random.minInt Random.maxInt)
                     (\n -> n >= 0)
                 ]
-            , describe "int"
+            , group "int"
                 [ cannotGenerateSatisfying "any Infinity"
                     Fuzz.int
                     (isInfinite << toFloat)
@@ -269,21 +265,21 @@ fuzzerSpecificationTests =
                 , simplifiesTowards "non-zero" 1 Fuzz.int (\n -> n == 0)
                 , simplifiesTowards "negative" -1 Fuzz.int (\n -> n >= 0)
                 ]
-            , describe "intAtLeast"
+            , group "intAtLeast"
                 [ cannotGenerateSatisfying "below the limit" (Fuzz.intAtLeast 5) (\n -> n < 5)
                 , canGenerateSatisfying "above the limit" (Fuzz.intAtLeast 5) (\n -> n > 5)
                 -- On Geng the range ends at `Random.maxInt`, which an `Int` cannot
                 -- exceed, so the check is that the top of it is reached.
                 , canGenerateSatisfying "the upper half of Int" (Fuzz.intAtLeast 5) (\n -> n > Random.maxInt // 2)
                 ]
-            , describe "intAtMost"
+            , group "intAtMost"
                 [ canGenerateSatisfying "below the limit" (Fuzz.intAtMost 5) (\n -> n < 5)
                 , cannotGenerateSatisfying "above the limit" (Fuzz.intAtMost 5) (\n -> n > 5)
                 -- On Geng the range starts at `Random.minInt`, which an `Int`
                 -- cannot go below, so the check is that the bottom of it is reached.
                 , canGenerateSatisfying "the lower half of Int" (Fuzz.intAtMost 5) (\n -> n < Random.minInt // 2)
                 ]
-            , describe "percentage"
+            , group "percentage"
                 [ passes "Range 0..1"
                     Fuzz.percentage
                     (\p -> p >= 0 && p < 1)
@@ -299,14 +295,14 @@ fuzzerSpecificationTests =
                     Fuzz.percentage
                     (\v -> v == 1 - 2 ^ -52 || v <= 0.25)
                 ]
-            , describe "asciiChar"
+            , group "asciiChar"
                 [ passes "Range 32..126" Fuzz.asciiChar isAsciiChar
                 , simplifiesTowards "simplest" ' ' Fuzz.asciiChar fullySimplify
                 , simplifiesTowards "next simplest" '!' Fuzz.asciiChar (\c -> c == ' ')
                 , simplifiesTowards "above A" 'B' Fuzz.asciiChar (\c -> Char.toCode c <= Char.toCode 'A')
                 , cannotGenerate '🔥' Fuzz.asciiChar
                 ]
-            , describe "char"
+            , group "char"
                 [ canGenerateSatisfying "Alpha" Fuzz.char Char.isAlpha
                 , canGenerateSatisfying "Digit" Fuzz.char Char.isDigit
                 , canGenerateSatisfying "ASCII" Fuzz.char isAsciiChar
@@ -320,7 +316,7 @@ fuzzerSpecificationTests =
                 , simplifiesTowards "simplest" ' ' Fuzz.char fullySimplify
                 , simplifiesTowards "next simplest" '!' Fuzz.char (\c -> c == ' ')
                 ]
-            , describe "asciiString"
+            , group "asciiString"
                 [ canGenerate "" Fuzz.asciiString
                 , canGenerateSatisfying "non-empty string"
                     Fuzz.asciiString
@@ -347,7 +343,7 @@ fuzzerSpecificationTests =
                     Fuzz.asciiString
                     (String.any (\c -> Char.toCode c > 126))
                 ]
-            , describe "string"
+            , group "string"
                 [ canGenerate "" Fuzz.string
                 , canGenerateSatisfying "non-empty string"
                     Fuzz.string
@@ -372,7 +368,7 @@ fuzzerSpecificationTests =
                     Fuzz.string
                     (String.any (\c -> Char.toCode c > 0x0001F525))
                 ]
-            , describe "oneOfValues"
+            , group "oneOfValues"
                 [ canGenerate 1 (Fuzz.oneOfValues [ 1, 42 ])
                 , canGenerate 42 (Fuzz.oneOfValues [ 1, 42 ])
                 , cannotGenerateSatisfying "not in array"
@@ -387,7 +383,7 @@ fuzzerSpecificationTests =
                     (Fuzz.oneOfValues [])
                     "Fuzz.oneOfValues: You must provide at least one item."
                 ]
-            , describe "oneOf"
+            , group "oneOf"
                 (let
                     fuzzer : Fuzzer Int
                     fuzzer =
@@ -421,7 +417,7 @@ fuzzerSpecificationTests =
                     "Fuzz.oneOf: You must provide at least one item."
                  ]
                 )
-            , describe "frequencyValues"
+            , group "frequencyValues"
                 (let
                     fuzzer : Fuzzer Int
                     fuzzer =
@@ -465,7 +461,7 @@ fuzzerSpecificationTests =
                     "Fuzz.frequencyValues: No frequency weights can be less than 0."
                  ]
                 )
-            , describe "frequency"
+            , group "frequency"
                 (let
                     fuzzer : Fuzzer Int
                     fuzzer =
@@ -539,7 +535,7 @@ fuzzerSpecificationTests =
                     )
                  ]
                 )
-            , describe "array"
+            , group "array"
                 [ canGenerateWith { runs = 1000 } [] (Fuzz.array Fuzz.unit)
                 , canGenerateSatisfying "non-empty array"
                     (Fuzz.array Fuzz.unit)
@@ -553,7 +549,7 @@ fuzzerSpecificationTests =
                     (Fuzz.array Fuzz.int)
                     (\array -> array == Array.sort array)
                 ]
-            , describe "arrayOfLength"
+            , group "arrayOfLength"
                 [ passes "always length 3"
                     (Fuzz.arrayOfLength 3 Fuzz.unit)
                     (\array -> Array.length array == 3)
@@ -563,7 +559,7 @@ fuzzerSpecificationTests =
                 , simplifiesTowards "simplest" [ 0, 0, 0 ] (Fuzz.arrayOfLength 3 Fuzz.int) fullySimplify
                 , simplifiesTowards "next simplest" [ 0, 0, 1 ] (Fuzz.arrayOfLength 3 Fuzz.int) (\x -> x == [ 0, 0, 0 ])
                 ]
-            , describe "arrayOfLengthBetween"
+            , group "arrayOfLengthBetween"
                 [ passes "always in range"
                     (Fuzz.arrayOfLengthBetween 2 5 Fuzz.unit)
                     (\array ->
@@ -577,7 +573,7 @@ fuzzerSpecificationTests =
                 , simplifiesTowards "next simplest" [ 0, 1 ] (Fuzz.arrayOfLengthBetween 2 5 Fuzz.int) (\x -> x == [ 0, 0 ])
                 , doesNotReject "swapped arguments" (Fuzz.arrayOfLengthBetween 5 -5 Fuzz.unit)
                 ]
-            , describe "uniformInt"
+            , group "uniformInt"
                 [ cannotGenerateSatisfying "any Infinity"
                     (Fuzz.uniformInt 10)
                     (isInfinite << toFloat)
@@ -591,7 +587,7 @@ fuzzerSpecificationTests =
                 , canGenerate 0 (Fuzz.uniformInt 10)
                 , canGenerate 10 (Fuzz.uniformInt 10)
                 ]
-            , describe "stringOfLength"
+            , group "stringOfLength"
                 [ passes "always length 3"
                     (Fuzz.stringOfLength 3)
                     (\string -> String.count string == 3)
@@ -603,7 +599,7 @@ fuzzerSpecificationTests =
                 , canGenerateSatisfying "ASCII" (Fuzz.stringOfLength 3) (String.any isAsciiChar)
                 , canGenerateSatisfying "non-ASCII" (Fuzz.stringOfLength 3) (String.any (not << isAsciiChar))
                 ]
-            , describe "stringOfLengthBetween"
+            , group "stringOfLengthBetween"
                 [ passes "always in range"
                     (Fuzz.stringOfLengthBetween 2 5)
                     (\string ->
@@ -619,7 +615,7 @@ fuzzerSpecificationTests =
                 , canGenerateSatisfying "ASCII" (Fuzz.stringOfLengthBetween 2 5) (String.any isAsciiChar)
                 , canGenerateSatisfying "non-ASCII" (Fuzz.stringOfLengthBetween 2 5) (String.any (not << isAsciiChar))
                 ]
-            , describe "asciiStringOfLength"
+            , group "asciiStringOfLength"
                 [ passes "always length 3"
                     (Fuzz.asciiStringOfLength 3)
                     (\string -> String.count string == 3)
@@ -631,7 +627,7 @@ fuzzerSpecificationTests =
                 , canGenerateSatisfying "ASCII" (Fuzz.asciiStringOfLength 3) (String.all isAsciiChar)
                 , cannotGenerateSatisfying "non-ASCII" (Fuzz.asciiStringOfLength 3) (String.any (not << isAsciiChar))
                 ]
-            , describe "asciiStringOfLengthBetween"
+            , group "asciiStringOfLengthBetween"
                 [ passes "always in range"
                     (Fuzz.asciiStringOfLengthBetween 2 5)
                     (\string ->
@@ -647,11 +643,11 @@ fuzzerSpecificationTests =
                 , canGenerateSatisfying "ASCII" (Fuzz.asciiStringOfLengthBetween 2 5) (String.all isAsciiChar)
                 , cannotGenerateSatisfying "non-ASCII" (Fuzz.asciiStringOfLengthBetween 2 5) (String.any (not << isAsciiChar))
                 ]
-            , describe "lazy"
+            , group "lazy"
                 [ canGenerate {} (Fuzz.lazy (\{} -> Fuzz.unit))
                 , canGenerate 1 (Fuzz.lazy (\{} -> Fuzz.constant 1))
                 ]
-            , describe "shuffledArray"
+            , group "shuffledArray"
                 [ passes
                     "contains the exact same values as in original array"
                     (Fuzz.array Fuzz.int
@@ -682,7 +678,7 @@ fuzzerSpecificationTests =
                         sortBy [ 0, 0, 0, 0, 0 ] array == sortBy [ 0, 1, 2, 3, 4 ] array
                     )
                 ]
-            , describe "sequence"
+            , group "sequence"
                 [ passes "keeps the array length"
                     (Fuzz.sequence
                         [ Fuzz.constant 1
@@ -692,12 +688,12 @@ fuzzerSpecificationTests =
                     )
                     (\array -> array == [ 1, 3, 5 ])
                 ]
-            , describe "traverse"
+            , group "traverse"
                 [ passes "keeps the array length"
                     (Fuzz.traverse Fuzz.constant [ 1, 3, 5 ])
                     (\array -> array == [ 1, 3, 5 ])
                 ]
-            , describe "map2"
+            , group "map2"
                 [ passes "behaves like andMap"
                     (Fuzz.pair Fuzz.int Fuzz.int
                         |> Fuzz.andThen
@@ -715,7 +711,7 @@ fuzzerSpecificationTests =
                     )
                     (\{ first, second } -> first == second)
                 ]
-            , describe "map3"
+            , group "map3"
                 [ passes "behaves like andMap"
                     (Fuzz.triple Fuzz.int Fuzz.int Fuzz.int
                         |> Fuzz.andThen
@@ -735,7 +731,7 @@ fuzzerSpecificationTests =
                     )
                     (\{ first, second } -> first == second)
                 ]
-            , describe "map4"
+            , group "map4"
                 [ passes "behaves like andMap"
                     (Fuzz.pair
                         (Fuzz.pair Fuzz.int Fuzz.int)
@@ -759,7 +755,7 @@ fuzzerSpecificationTests =
                     )
                     (\{ first, second } -> first == second)
                 ]
-            , describe "map5"
+            , group "map5"
                 [ passes "behaves like andMap"
                     (Fuzz.pair
                         (Fuzz.triple Fuzz.int Fuzz.int Fuzz.int)
@@ -785,7 +781,7 @@ fuzzerSpecificationTests =
                     )
                     (\{ first, second } -> first == second)
                 ]
-            , describe "map6"
+            , group "map6"
                 [ passes "behaves like andMap"
                     (Fuzz.pair
                         (Fuzz.triple Fuzz.int Fuzz.int Fuzz.int)
@@ -813,7 +809,7 @@ fuzzerSpecificationTests =
                     )
                     (\{ first, second } -> first == second)
                 ]
-            , describe "map7"
+            , group "map7"
                 [ passes "behaves like andMap"
                     (Fuzz.triple
                         (Fuzz.triple Fuzz.int Fuzz.int Fuzz.int)
@@ -844,14 +840,14 @@ fuzzerSpecificationTests =
                     )
                     (\{ first, second } -> first == second)
                 ]
-            , describe "map8"
+            , group "map8"
                 [ passes "behaves like andMap"
                     (Fuzz.triple
                         (Fuzz.triple Fuzz.int Fuzz.int Fuzz.int)
                         (Fuzz.triple Fuzz.int Fuzz.int Fuzz.int)
                         (Fuzz.pair Fuzz.int Fuzz.int)
                         |> Fuzz.andThen
-                            (\{ first = { first = m, second = n, third = o }, second = { first = p, second = q, third = r }, third = { first =  s, second = t } } ->
+                            (\{ first = { first = m, second = n, third = o }, second = { first = p, second = q, third = r }, third = { first = s, second = t } } ->
                                 Fuzz.pair
                                     (Fuzz.map8 (\a b c d e f g h -> a + b + c + d + e + f + g + h)
                                         (Fuzz.constant m)
@@ -877,7 +873,7 @@ fuzzerSpecificationTests =
                     )
                     (\{ first, second } -> first == second)
                 ]
-            , describe "andMap"
+            , group "andMap"
                 -- applicative functor laws
                 [ passes "identity"
                     -- pure id <*> v = v
@@ -941,13 +937,13 @@ fuzzerSpecificationTests =
                     )
                     (\{ first, second } -> first == second)
                 ]
-            , describe "fromGenerator"
+            , group "fromGenerator"
                 [ canGenerateSatisfying
                     "does give expected values from the generator"
                     (Fuzz.fromGenerator (Random.int -10 10))
                     (\int -> int >= -10 && int <= 10)
                 ]
-            , describe "andThen"
+            , group "andThen"
                 [ passes "integer defined by another integer"
                     (Fuzz.intRange 0 5
                         |> Fuzz.andThen
@@ -1003,7 +999,7 @@ fuzzerSpecificationTests =
                     )
                     (\arrays -> Array.first arrays /= Just [ 'a', 'b' ])
                 ]
-            , describe "weightedBool"
+            , group "weightedBool"
                 [ canGenerate False (Fuzz.weightedBool 0.5)
                 , canGenerate True (Fuzz.weightedBool 0.5)
                 , passes "0 = always False"
@@ -1021,7 +1017,7 @@ fuzzerSpecificationTests =
                 , simplifiesTowards "simplest" False (Fuzz.weightedBool 0.5) fullySimplify
                 , simplifiesTowards "non-False" True (Fuzz.weightedBool 0.5) (\x -> x == False)
                 ]
-            , describe "niceFloat"
+            , group "niceFloat"
                 [ cannotGenerateSatisfying "NaN" Fuzz.niceFloat isNaN
                 , cannotGenerateSatisfying "Infinity" Fuzz.niceFloat isInfinite
                 , canGenerateSatisfying "negative" Fuzz.niceFloat (\f -> f < 0)
@@ -1037,7 +1033,7 @@ fuzzerSpecificationTests =
                     isInt
                 , simplifiesTowards "simplest negative" -1 Fuzz.niceFloat (\x -> x >= 0)
                 ]
-            , describe "float"
+            , group "float"
                 [ canGenerateSatisfying "NaN" Fuzz.float isNaN
                 , canGenerateSatisfying "Infinity" Fuzz.float isInfinite
                 , canGenerateSatisfying "negative" Fuzz.float (\f -> f < 0)
@@ -1061,8 +1057,8 @@ fuzzerSpecificationTests =
                     Fuzz.float
                     (\x -> x >= 0)
                 ]
-            , describe "floatAtLeast"
-                [ describe "n <= 0"
+            , group "floatAtLeast"
+                [ group "n <= 0"
                     [ cannotGenerateSatisfying "below the limit" (Fuzz.floatAtLeast -5) (\n -> n < -5)
                     , canGenerateSatisfying "above the limit" (Fuzz.floatAtLeast -5) (\n -> n > -5)
                     , canGenerate -5 (Fuzz.floatAtLeast -5)
@@ -1070,7 +1066,7 @@ fuzzerSpecificationTests =
                     , canGenerate (1 / 0) (Fuzz.floatAtLeast -5)
                     , cannotGenerate (0 / 0) (Fuzz.floatAtLeast -5)
                     ]
-                , describe "n > 0"
+                , group "n > 0"
                     [ cannotGenerateSatisfying "below the limit" (Fuzz.floatAtLeast 5) (\n -> n < 5)
                     , canGenerateSatisfying "above the limit" (Fuzz.floatAtLeast 5) (\n -> n > 5)
                     , canGenerate 5 (Fuzz.floatAtLeast 5)
@@ -1078,15 +1074,15 @@ fuzzerSpecificationTests =
                     , cannotGenerate (0 / 0) (Fuzz.floatAtLeast 5)
                     ]
                 ]
-            , describe "floatAtMost"
-                [ describe "n < 0"
+            , group "floatAtMost"
+                [ group "n < 0"
                     [ canGenerateSatisfying "below the limit" (Fuzz.floatAtMost -5) (\n -> n < -5)
                     , cannotGenerateSatisfying "above the limit" (Fuzz.floatAtMost -5) (\n -> n > -5)
                     , canGenerate -5 (Fuzz.floatAtMost -5)
                     , canGenerate (-1 / 0) (Fuzz.floatAtMost -5)
                     , cannotGenerate (0 / 0) (Fuzz.floatAtMost -5)
                     ]
-                , describe "n >= 0"
+                , group "n >= 0"
                     [ canGenerateSatisfying "below the limit" (Fuzz.floatAtMost 5) (\n -> n < 5)
                     , cannotGenerateSatisfying "above the limit" (Fuzz.floatAtMost 5) (\n -> n > 5)
                     , canGenerate 5 (Fuzz.floatAtMost 5)
@@ -1095,7 +1091,7 @@ fuzzerSpecificationTests =
                     , cannotGenerate (0 / 0) (Fuzz.floatAtMost 5)
                     ]
                 ]
-            , describe "floatRange"
+            , group "floatRange"
                 [ passes "Smaller range"
                     (Fuzz.floatRange -5 5)
                     (\n -> n >= -5 && n <= 5)
@@ -1122,10 +1118,9 @@ fuzzerSpecificationTests =
                     (Fuzz.floatRange 5 -5)
                     (\n -> n >= -5 && n <= 5)
                 ]
-            , describe "invalid"
-                [ rejects "with user's message" (Fuzz.invalid "boo") "boo"
-                ]
-            , describe "filter" <|
+            , group "invalid"
+                [ rejects "with user's message" (Fuzz.invalid "boo") "boo" ]
+            , group "filter" <|
                 let
                     {- We're using a more complicated (at least, naming and
                        readability wise) example than isEven to make it less
@@ -1154,16 +1149,16 @@ fuzzerSpecificationTests =
         ]
 
 
-distributionTests : Test
+distributionTests : Test {}
 distributionTests =
-    Test.describe "distribution"
+    Test.group "distribution"
         [ Test.fuzzWith
             { runs = 10000
             , distribution =
                 Test.reportDistribution
                     [ { label = "low", fn = \n -> n == 1 }
                     , { label = "high", fn = \n -> n == 20 }
-                    , { label = "in between",fn = \n -> n > 1 && n < 20 }
+                    , { label = "in between", fn = \n -> n > 1 && n < 20 }
                     , { label = "outside", fn = \n -> n < 1 || n > 20 }
                     ]
             }
@@ -1225,6 +1220,7 @@ isAsciiChar char =
             Char.toCode char
     in
     code >= 32 && code <= 126
+
 
 pair : Fuzzer a -> Random.Seed -> Maybe { value : a, simplifiable : Simplifiable a }
 pair fuzzer seed =

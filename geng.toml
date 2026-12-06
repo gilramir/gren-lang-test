@@ -11,9 +11,9 @@ runtime = "any"
 [modules]
 exposed = [
     "Test",
+    "Test.Run",
     "Test.Runner",
     "Test.Runner.Failure",
-    "Test.Runner.String",
     "Test.Distribution",
     "Test.Scaling",
     "Expect",

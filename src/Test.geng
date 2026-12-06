@@ -1,18 +1,48 @@
 module Test exposing
-    ( Test, test
-    , describe, concat, todo, skip, only
+    ( Suite, suite, noSuiteFixture, noFixture, noTearDown
+    , Test, test, testWith, pure, group
     , fuzz, fuzz2, fuzz3, fuzzWith, FuzzOptions
     , Distribution, noDistribution, reportDistribution, expectDistribution
     )
 
-{-| A module containing functions for creating and managing tests.
+{-| Suites of tests: unit tests, tests that are tasks, and fuzz tests.
 
-@docs Test, test
+A suite has a name, its fixtures and its tests, which may be in named groups:
+
+    import Expect
+    import Test exposing (Suite)
+
+    suites : Array Suite
+    suites =
+        [ Test.suite
+            { name = "Array"
+            , setUpSuite = Test.noSuiteFixture
+            , tearDownSuite = Test.noTearDown
+            , setUp = Test.noFixture
+            , tearDown = Test.noTearDown
+            , tests =
+                [ Test.group "reverse"
+                    [ Test.pure "has no effect on an empty array" <|
+                        \_ -> Expect.equal [] (Array.reverse [])
+                    , Test.fuzz (Fuzz.array Fuzz.int) "twice is the same" <|
+                        \xs -> Expect.equal xs (Array.reverse (Array.reverse xs))
+                    ]
+                ]
+            }
+        ]
+
+A test is named in a report, in a selection and in JUnit XML by its suite's
+name, its groups' names and its own: `Array / reverse / twice is the same`.
+`geng test` runs every module's `suites`; a runner package
+(`test-runner-node`, `test-runner-os`, `test-runner-beam`) runs them from a
+program of your own.
+
+@docs Suite, suite, noSuiteFixture, noFixture, noTearDown
 
 
-## Organizing Tests
+## Tests
 
-@docs describe, concat, todo, skip, only
+@docs Test, test, testWith, pure, group
 
 
 ## Fuzz Testing
@@ -24,255 +54,142 @@ module Test exposing
 
 import Expect exposing (Expectation)
 import Fuzz exposing (Fuzzer)
-import Set
+import Task exposing (Task)
 import Test.Distribution exposing (ExpectedDistribution)
 import Test.Distribution.Internal
 import Test.Fuzz
 import Test.Internal as Internal
-import Test.Runner.Failure exposing (InvalidReason(..), Reason(..))
+import Test.Tree as Tree
 
 
-{-| A test which has yet to be evaluated. When evaluated, it produces one
-or more [`Expectation`](../Expect#Expectation)s.
-
-See [`test`](#test) and [`fuzz`](#fuzz) for some ways to create a `Test`.
-
+{-| Tests with their name and their fixtures, ready to run. A suite's fixture
+types are its own, so suites with different ones go in one array.
 -}
-type alias Test =
-    Internal.Test
+type alias Suite =
+    Tree.Suite
 
 
-{-| Run each of the given tests.
-
-    concat [ testDecoder, testSorting ]
-
+{-| A test, or a group of them, given the fixture `fix` that its suite's `setUp`
+makes: `{}` for a suite that has none.
 -}
-concat : Array Test -> Test
-concat tests =
-    if Array.isEmpty tests then
-        Internal.failNow
-            { description = "This `concat` has no tests in it. Let's give it some!"
-            , reason = Invalid EmptyArray
-            }
-
-    else
-        when Internal.duplicatedName tests is
-            Err dups ->
-                let
-                    dupDescription duped =
-                        "A test group contains multiple tests named '" ++ duped ++ "'. Do some renaming so that tests have unique names."
-                in
-                Internal.failNow
-                    { description = String.join "\n" (Array.map dupDescription <| Set.toArray dups)
-                    , reason = Invalid DuplicatedName
-                    }
-
-            Ok _ ->
-                Internal.GrenTestVariant__Batch tests
+type alias Test fix =
+    Tree.Test fix
 
 
-{-| Apply a description to a list of tests.
+{-| A suite.
 
-    import Test exposing (describe, test, fuzz)
-    import Fuzz exposing (int)
-    import Expect
+  - `setUpSuite` runs once, before the suite's first test, and makes the
+    suite's fixture.
+  - `setUp` runs before each test, given the suite's fixture, and makes the
+    fixture the test is given.
+  - `tearDown` runs after each test, given its fixture, whether the test passed
+    or not, and `tearDownSuite` after the last.
 
+A set-up that fails is an error of every test it was for, which are not run. A
+tear-down that fails is an error of the test, or of the suite, unless the test
+had already failed. Each set-up and tear-down has sixty seconds, as a task test
+has.
 
-    describe "Array"
-        [ describe "reverse"
-            [ test "has no effect on an empty list" <|
-                \_ ->
-                    Array.reverse []
-                        |> Expect.equal []
-            , fuzz int "has no effect on a one-item list" <|
-                \num ->
-                     Array.reverse [ num ]
-                        |> Expect.equal [ num ]
-            ]
-        ]
-
-Passing an empty list will result in a failing test, because you either made a
-mistake or are creating a placeholder.
-
+Tests run one after another, in order, and so do suites.
 -}
-describe : String -> Array Test -> Test
-describe untrimmedDesc tests =
+suite :
+    { name : String
+    , setUpSuite : Task String suiteFix
+    , tearDownSuite : suiteFix -> Task String {}
+    , setUp : suiteFix -> Task String testFix
+    , tearDown : testFix -> Task String {}
+    , tests : Array (Test testFix)
+    }
+    -> Suite
+suite cfg =
     let
-        desc =
-            String.trim untrimmedDesc
-    in
-    if String.isEmpty desc then
-        Internal.failNow
-            { description = "This `describe` has a blank description. Let's give it a useful one!"
-            , reason = Invalid BadDescription
+        found =
+            Tree.leaves cfg.tests
+
+        config =
+            { name = cfg.name
+            , setUpSuite = cfg.setUpSuite
+            , tearDownSuite = cfg.tearDownSuite
+            , setUp = cfg.setUp
+            , tearDown = cfg.tearDown
+            , tests = found
+            , problems = Tree.problems cfg.name found
             }
-
-    else if Array.isEmpty tests then
-        Internal.failNow
-            { description = "This `describe " ++ desc ++ "` has no tests in it. Let's give it some!"
-            , reason = Invalid EmptyArray
-            }
-
-    else
-        when Internal.duplicatedName tests is
-            Err dups ->
-                let
-                    dupDescription duped =
-                        "Contains multiple tests named '" ++ duped ++ "'. Let's rename them so we know which is which."
-                in
-                Internal.GrenTestVariant__Labeled 
-                    { label = desc
-                    , test =
-                        Internal.failNow
-                            { description = String.join "\n" (Array.map dupDescription <| Set.toArray dups)
-                            , reason = Invalid DuplicatedName
-                            }
-                    }
-
-            Ok childrenNames ->
-                if Set.member desc childrenNames then
-                    Internal.GrenTestVariant__Labeled 
-                        { label = desc
-                        , test =
-                            Internal.failNow
-                                { description = "The test '" ++ desc ++ "' contains a child test of the same name. Let's rename them so we know which is which."
-                                , reason = Invalid DuplicatedName
-                                }
-                        }
-
-                else
-                    Internal.GrenTestVariant__Labeled { label = desc, test = (Internal.GrenTestVariant__Batch tests) }
-
-
-{-| Return a [`Test`](#Test) that evaluates a single
-[`Expectation`](../Expect#Expectation).
-
-    import Test exposing (fuzz)
-    import Expect
-
-
-    test "the empty list has 0 length" <|
-        \_ ->
-            Array.length []
-                |> Expect.equal 0
-
--}
-test : String -> ({} -> Expectation) -> Test
-test untrimmedDesc thunk =
-    let
-        desc =
-            String.trim untrimmedDesc
     in
-    if String.isEmpty desc then
-        Internal.blankDescriptionFailure
-
-    else
-        Internal.GrenTestVariant__Labeled { label = desc, test = (Internal.GrenTestVariant__UnitTest (\{} -> [ thunk {} ])) }
-
-
-{-| Returns a [`Test`](#Test) that is "TODO" (not yet implemented). These tests
-always fail, but test runners will only include them in their output if there
-are no other failures.
-
-These tests aren't meant to be committed to version control. Instead, use them
-when you're brainstorming lots of tests you'd like to write, but you can't
-implement them all at once. When you replace `todo` with a real test, you'll be
-able to see if it fails without clutter from tests still not implemented. But,
-unlike leaving yourself comments, you'll be prompted to implement these tests
-because your suite will fail.
-
-    describe "a new thing"
-        [ todo "does what is expected in the common case"
-        , todo "correctly handles an edge case I just thought of"
-        ]
-
-This functionality is similar to "pending" tests in other frameworks, except
-that a TODO test is considered failing but a pending test often is not.
-
--}
-todo : String -> Test
-todo desc =
-    Internal.failNow
-        { description = desc
-        , reason = TODO
+    Tree.Suite
+        { name = cfg.name
+        , testNames = Array.map (\l -> Tree.qualify (Array.pushFirst cfg.name l.path)) found
+        , run = Tree.runSuite config
         }
 
 
-{-| Returns a [`Test`](#Test) that causes other tests to be skipped, and
-only runs the given one.
+{-| A `setUpSuite` for a suite that needs no fixture: it makes `{}`.
+-}
+noSuiteFixture : Task String {}
+noSuiteFixture =
+    Task.succeed {}
 
-Calls to `only` aren't meant to be committed to version control. Instead, use
-them when you want to focus on getting a particular subset of your tests to pass.
-If you use `only`, your entire test suite will fail, even if
-each of the individual tests pass. This is to help avoid accidentally
-committing a `only` to version control.
 
-If you you use `only` on multiple tests, only those tests will run. If you
-put a `only` inside another `only`, only the outermost `only`
-will affect which tests gets run.
+{-| A `setUp` for tests that need no fixture: it makes `{}`.
+-}
+noFixture : suiteFix -> Task String {}
+noFixture _ =
+    Task.succeed {}
 
-See also [`skip`](#skip). Note that `skip` takes precedence over `only`;
-if you use a `skip` inside an `only`, it will still get skipped, and if you use
-an `only` inside a `skip`, it will also get skipped.
 
-    describe "Array"
-        [ only <|
-            describe "reverse"
-                [ test "has no effect on an empty list" <|
-                    \_ ->
-                        Array.reverse []
-                            |> Expect.equal []
-                , fuzz int "has no effect on a one-item list" <|
-                    \num ->
-                        Array.reverse [ num ]
-                            |> Expect.equal [ num ]
-                ]
-        , test "This will not get run, because of the `only` above!" <|
-            \_ ->
-                Array.length []
-                    |> Expect.equal 0
+{-| A `tearDown` or `tearDownSuite` that does nothing.
+-}
+noTearDown : fixture -> Task String {}
+noTearDown _ =
+    Task.succeed {}
+
+
+{-| A test that is a task: given the fixture, it runs and answers an
+expectation. A task that fails is an error of the test, showing what it failed
+with. It has sixty seconds, after which it is stopped and is an error;
+[`testWith`](#testWith) gives it another deadline.
+
+    Test.test "the clock is past 1970" <| \_ ->
+        Time.now
+            |> Task.map (\t -> Expect.greaterThan 0 (Time.posixToMillis t))
+
+-}
+test : String -> (fix -> Task String Expectation) -> Test fix
+test name body =
+    Tree.Leaf { name = name, body = Tree.Effect { deadline = Nothing, run = body } }
+
+
+{-| A task test with a deadline of its own, in milliseconds.
+-}
+testWith : { deadline : Int } -> String -> (fix -> Task String Expectation) -> Test fix
+testWith options name body =
+    Tree.Leaf { name = name, body = Tree.Effect { deadline = Just options.deadline, run = body } }
+
+
+{-| A test that is an expectation of the fixture, with no task in it.
+
+    Test.pure "the empty array has length 0" <| \_ ->
+        Expect.equal 0 (Array.length [])
+
+A test that crashes, by `Debug.todo`, a match that is not complete or the stack
+running out, is an error of the test and not the end of the run.
+-}
+pure : String -> (fix -> Expectation) -> Test fix
+pure name body =
+    Tree.Leaf { name = name, body = Tree.Pure body }
+
+
+{-| Tests under a name, which is part of each one's.
+
+    Test.group "Array.reverse"
+        [ Test.pure "an empty array" <| \_ -> Expect.equal [] (Array.reverse [])
+        , Test.pure "one item" <| \_ -> Expect.equal [ 1 ] (Array.reverse [ 1 ])
         ]
 
 -}
-only : Test -> Test
-only =
-    Internal.GrenTestVariant__Only
-
-
-{-| Returns a [`Test`](#Test) that gets skipped.
-
-Calls to `skip` aren't meant to be committed to version control. Instead, use
-it when you want to focus on getting a particular subset of your tests to
-pass. If you use `skip`, your entire test suite will fail, even if
-each of the individual tests pass. This is to help avoid accidentally
-committing a `skip` to version control.
-
-See also [`only`](#only). Note that `skip` takes precedence over `only`;
-if you use a `skip` inside an `only`, it will still get skipped, and if you use
-an `only` inside a `skip`, it will also get skipped.
-
-    describe "Array"
-        [ skip <|
-            describe "reverse"
-                [ test "has no effect on an empty list" <|
-                    \_ ->
-                        Array.reverse []
-                            |> Expect.equal []
-                , fuzz int "has no effect on a one-item list" <|
-                    \num ->
-                        Array.reverse [ num ]
-                            |> Expect.equal [ num ]
-                ]
-        , test "This is the only test that will get run; the other was skipped!" <|
-            \_ ->
-                Array.length []
-                    |> Expect.equal 0
-        ]
-
--}
-skip : Test -> Test
-skip =
-    Internal.GrenTestVariant__Skipped
+group : String -> Array (Test fix) -> Test fix
+group name tests =
+    Tree.Group { name = name, tests = tests }
 
 
 {-| Options [`fuzzWith`](#fuzzWith) accepts.
@@ -349,44 +266,14 @@ for example like this:
                     |> Expect.equal (Array.member target nums)
 
 -}
-fuzzWith : Inspect a => FuzzOptions a -> Fuzzer a -> String -> (a -> Expectation) -> Test
-fuzzWith options fuzzer desc getTest =
+fuzzWith : Inspect a => FuzzOptions a -> Fuzzer a -> String -> (a -> Expectation) -> Test fix
+fuzzWith options fuzzer name body =
     if options.runs < 1 then
-        Internal.failNow
-            { description = "Fuzz tests must have a run count of at least 1, not " ++ String.fromInt options.runs ++ "."
-            , reason = Invalid NonpositiveFuzzCount
-            }
+        pure name <|
+            \_ -> Expect.fail ("Fuzz tests must have a run count of at least 1, not " ++ String.fromInt options.runs ++ ".")
 
     else
-        fuzzWithHelp options (Test.Fuzz.fuzzTest options.distribution fuzzer desc getTest)
-
-
-fuzzWithHelp : FuzzOptions a -> Test -> Test
-fuzzWithHelp options aTest =
-    when aTest is
-        Internal.GrenTestVariant__UnitTest _ ->
-            aTest
-
-        Internal.GrenTestVariant__FuzzTest run ->
-            Internal.GrenTestVariant__FuzzTest (\seed _ -> run seed options.runs)
-
-        Internal.GrenTestVariant__Labeled { label, test = subTest } ->
-            Internal.GrenTestVariant__Labeled { label = label, test = (fuzzWithHelp options subTest) }
-
-        Internal.GrenTestVariant__Skipped subTest ->
-            -- It's important to treat skipped tests exactly the same as normal,
-            -- until after seed distribution has completed.
-            fuzzWithHelp options subTest
-                |> Internal.GrenTestVariant__Only
-
-        Internal.GrenTestVariant__Only subTest ->
-            fuzzWithHelp options subTest
-                |> Internal.GrenTestVariant__Only
-
-        Internal.GrenTestVariant__Batch tests ->
-            tests
-                |> Array.map (fuzzWithHelp options)
-                |> Internal.GrenTestVariant__Batch
+        fromEngine (Just options.runs) name (Test.Fuzz.fuzzTest options.distribution fuzzer name body)
 
 
 {-| Take a function that produces a test, and calls it several (usually 100) times, using a randomly-generated input
@@ -418,9 +305,25 @@ fuzz :
     Fuzzer a
     -> String
     -> (a -> Expectation)
-    -> Test
-fuzz =
-    Test.Fuzz.fuzzTest Test.Distribution.Internal.NoDistributionNeeded
+    -> Test fix
+fuzz fuzzer name body =
+    fromEngine Nothing name (Test.Fuzz.fuzzTest Test.Distribution.Internal.NoDistributionNeeded fuzzer name body)
+
+
+{-| A fuzz test as the engine makes it, which is a failure when its name or its
+fuzzer is wrong.
+-}
+fromEngine : Maybe Int -> String -> Internal.Test -> Test fix
+fromEngine runs name engine =
+    when engine is
+        Internal.GrenTestVariant__Labeled { test = Internal.GrenTestVariant__FuzzTest run } ->
+            Tree.Leaf { name = name, body = Tree.Fuzz { runs = runs, run = run } }
+
+        Internal.GrenTestVariant__UnitTest run ->
+            Tree.Leaf { name = name, body = Tree.Fuzz { runs = runs, run = \_ _ -> run {} } }
+
+        _ ->
+            pure name (\_ -> Expect.fail "the fuzz test could not be made")
 
 
 {-| Run a [fuzz test](#fuzz) using two random inputs.
@@ -445,7 +348,7 @@ fuzz2 :
     -> Fuzzer b
     -> String
     -> (a -> b -> Expectation)
-    -> Test
+    -> Test fix
 fuzz2 fuzzA fuzzB desc =
     let
         fuzzer =
@@ -466,7 +369,7 @@ fuzz3 :
     -> Fuzzer c
     -> String
     -> (a -> b -> c -> Expectation)
-    -> Test
+    -> Test fix
 fuzz3 fuzzA fuzzB fuzzC desc =
     let
         fuzzer =

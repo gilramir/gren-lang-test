@@ -1,10 +1,12 @@
 module TestsMain exposing (main)
 
-import Tests
+import Node
 import Task exposing (Task)
-import Test.Runner.Node exposing (run)
+import Test.Runner.Node
+import Tests
 
 
 main : Task Never {}
 main =
-  run Tests.all
+    Node.getEnvironment
+        |> Task.andThen (\env -> Test.Runner.Node.run env Tests.suites)

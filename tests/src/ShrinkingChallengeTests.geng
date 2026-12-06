@@ -10,9 +10,9 @@ import Math
 
 {-| <https://github.com/jlink/shrinking-challenge>
 -}
-shrinkingChallenges : Test
+shrinkingChallenges : Test {}
 shrinkingChallenges =
-    describe "Shrinking challenges"
+    group "Shrinking challenges"
         [ reverse
         , largeUnionArray
         , calculator
@@ -30,7 +30,7 @@ shrinkingChallenges =
 
 {-| <https://github.com/jlink/shrinking-challenge/blob/836bafa664659a435ae186eed5b87e941228ae3d/challenges/reverse.md>
 -}
-reverse : Test
+reverse : Test {}
 reverse =
     simplifiesTowards
         "reverse"
@@ -44,7 +44,7 @@ reverse =
 Tests that we are able to shrink `[[1],[1],[-1],[2],[-2]]` into `[[0,1,-1,2,-2]]` - manipulate nested lists.
 
 -}
-largeUnionArray : Test
+largeUnionArray : Test {}
 largeUnionArray =
     simplifiesTowards
         "large union list"
@@ -55,7 +55,7 @@ largeUnionArray =
 
 {-| <https://github.com/jlink/shrinking-challenge/blob/836bafa664659a435ae186eed5b87e941228ae3d/challenges/calculator.md>
 -}
-calculator : Test
+calculator : Test {}
 calculator =
     let
         exprFuzzer : Int -> Fuzzer CalcExpr
@@ -145,7 +145,7 @@ divide left right =
 
 {-| <https://github.com/jlink/shrinking-challenge/blob/836bafa664659a435ae186eed5b87e941228ae3d/challenges/lengthlist.md>
 -}
-lengthArray : Test
+lengthArray : Test {}
 lengthArray =
     simplifiesTowards
         "lengthArray"
@@ -166,7 +166,7 @@ lengthArray =
 
 {-| <https://github.com/jlink/shrinking-challenge/blob/7f8f46f192fbbd25bfe003db1cefdbadf8b0a8ad/challenges/difference.md>
 -}
-difference1 : Test
+difference1 : Test {}
 difference1 =
     simplifiesTowardsWith { runs = 10000 }
         "difference1"
@@ -180,7 +180,7 @@ difference1 =
 
 {-| <https://github.com/jlink/shrinking-challenge/blob/7f8f46f192fbbd25bfe003db1cefdbadf8b0a8ad/challenges/difference.md>
 -}
-difference2 : Test
+difference2 : Test {}
 difference2 =
     simplifiesTowardsWith { runs = 5000 }
         "difference2"
@@ -200,7 +200,7 @@ difference2 =
 
 {-| <https://github.com/jlink/shrinking-challenge/blob/7f8f46f192fbbd25bfe003db1cefdbadf8b0a8ad/challenges/difference.md>
 -}
-difference3 : Test
+difference3 : Test {}
 difference3 =
     simplifiesTowardsWith { runs = 5000 }
         "difference3"
@@ -214,7 +214,7 @@ difference3 =
 
 {-| <https://github.com/jlink/shrinking-challenge/blob/836bafa664659a435ae186eed5b87e941228ae3d/challenges/binheap.md>
 -}
-binHeap : Test
+binHeap : Test {}
 binHeap =
     let
         heapFuzzer : Int -> Fuzzer Heap
@@ -303,7 +303,7 @@ heap value left right =
 
 {-| <https://github.com/jlink/shrinking-challenge/blob/836bafa664659a435ae186eed5b87e941228ae3d/challenges/coupling.md>
 -}
-coupling : Test
+coupling : Test {}
 coupling =
     simplifiesTowardsMany
         "coupling"
@@ -351,7 +351,7 @@ coupling =
 
 {-| <https://github.com/jlink/shrinking-challenge/blob/836bafa664659a435ae186eed5b87e941228ae3d/challenges/deletion.md>
 -}
-deletion : Test
+deletion : Test {}
 deletion =
     let
         removeFirst : Eq a => a -> Array a -> Array a
@@ -387,7 +387,7 @@ deletion =
 
 {-| <https://github.com/jlink/shrinking-challenge/blob/836bafa664659a435ae186eed5b87e941228ae3d/challenges/distinct.md>
 -}
-distinct : Test
+distinct : Test {}
 distinct =
     -- ([1,0,0,  1,0,1,  1,0,2,  0],[0, 1, 2])
     -- ([1,0,0,  1,0,1,  1,1,0,  0],[0, 1,-1])
@@ -404,7 +404,7 @@ distinct =
 
 {-| <https://github.com/jlink/shrinking-challenge/blob/836bafa664659a435ae186eed5b87e941228ae3d/challenges/nestedlists.md>
 -}
-nestedArrays : Test
+nestedArrays : Test {}
 nestedArrays =
     simplifiesTowards
         "nestedArrays"

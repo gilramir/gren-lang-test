@@ -11,14 +11,13 @@ module Test.Scaling exposing
 A test measures the function at three or more sizes, each a few times the
 last, and expects a growth:
 
+    import Task
+    import Test
     import Test.Scaling as Scaling
-    import Test.Task
 
-    Test.Task.await "words is linear"
-        (Scaling.measure [ 10000, 40000, 160000 ] (Scaling.pure (\n -> String.words (String.repeat n "ab "))))
-        <| \points ->
-            Test.Task.test "linear" <| \_ ->
-                Scaling.expect Scaling.Linear points
+    Test.test "words is linear" <| \_ ->
+        Scaling.measure [ 10000, 40000, 160000 ] (Scaling.pure (\n -> String.words (String.repeat n "ab ")))
+            |> Task.map (Scaling.expect Scaling.Linear)
 
 What is measured is [`Process.work`](Process#work): reductions on the BEAM,
 and the process's CPU time natively and on JavaScript, read before and after

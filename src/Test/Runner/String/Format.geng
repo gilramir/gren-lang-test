@@ -17,9 +17,6 @@ format description reason =
         Comparison { expected, actual } ->
             verticalBar description expected actual
 
-        TODO ->
-            description
-
         Invalid BadDescription ->
             if description == "" then
                 "The empty string is not a valid test description."

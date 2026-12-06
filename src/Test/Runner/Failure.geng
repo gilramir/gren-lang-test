@@ -28,7 +28,6 @@ type Reason
         , extra : Array String
         , missing : Array String
         }
-    | TODO
     | Invalid InvalidReason
 
 

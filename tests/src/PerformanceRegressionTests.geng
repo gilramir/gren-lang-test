@@ -4,9 +4,9 @@ import Expect
 import Test exposing (..)
 
 
-all : Test
+all : Test {}
 all =
-    describe "Performance regression tests"
+    group "Performance regression tests"
         [ mediumListTest
         , hugeListTest
         ]
@@ -54,7 +54,7 @@ mediumListTest =
             , 312
             )
     in
-    test "simple comparison on huge list" <|
+    pure "simple comparison on huge list" <|
         \_ -> input |> Expect.equal expected
 
 
@@ -697,5 +697,5 @@ hugeListTest =
             , 312
             )
     in
-    test "simple comparison on huge list" <|
+    pure "simple comparison on huge list" <|
         \_ -> input |> Expect.equal expected
