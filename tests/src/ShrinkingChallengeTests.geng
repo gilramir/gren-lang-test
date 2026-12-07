@@ -1,10 +1,10 @@
 module ShrinkingChallengeTests exposing (shrinkingChallenges)
 
-import Fuzz exposing (..)
-import Helpers exposing (..)
+import Fuzz exposing (Fuzzer)
+import Helpers exposing (simplifiesTowards, simplifiesTowardsMany, simplifiesTowardsWith)
 import Random
 import Set
-import Test exposing (..)
+import Test exposing (Test, group)
 import Math
 
 

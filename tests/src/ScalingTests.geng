@@ -7,7 +7,7 @@ held whatever a run measures (geng-lang `m3-cost.md` D755).
 import Expect
 import Helpers exposing (expectToFail)
 import Int64
-import Test exposing (..)
+import Test exposing (Test, group, pure)
 import Test.Scaling as Scaling
 
 

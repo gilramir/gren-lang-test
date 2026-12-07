@@ -2,15 +2,15 @@ module Tests exposing (suites)
 
 import Expect
 import FloatWithinTests exposing (floatWithinTests)
-import Fuzz exposing (..)
+import Fuzz exposing (intRange, string)
 import FuzzerTests exposing (fuzzerTests)
-import Helpers exposing (..)
+import Helpers exposing (expectTestToFail, expectToFail)
 import GlobTests
 import RunnerTests
 import SuiteTests
 import ScalingTests exposing (scalingTests)
 import ShrinkingChallengeTests exposing (shrinkingChallenges)
-import Test exposing (..)
+import Test exposing (Suite, Test, fuzz, group, pure)
 import Test.Distribution
 import Test.Runner
 

@@ -30,7 +30,6 @@ each point is more than a few milliseconds of work.
 -}
 
 import Array exposing (Array)
-import Basics exposing (..)
 import Expect exposing (Expectation)
 import Int64
 import Math

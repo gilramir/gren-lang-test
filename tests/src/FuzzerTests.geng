@@ -2,12 +2,12 @@ module FuzzerTests exposing (fuzzerTests)
 
 import Array
 import Expect exposing (Expectation)
-import Fuzz exposing (..)
-import Helpers exposing (..)
+import Fuzz exposing (Fuzzer, map2, string)
+import Helpers exposing (canGenerate, canGenerateSatisfying, canGenerateSatisfyingWith, canGenerateWith, cannotGenerate, cannotGenerateSatisfying, cannotGenerateSatisfyingWith, doesNotReject, passes, randomSeedFuzzer, rejects, simplifiesTowards, simplifiesTowardsMany, simplifiesTowardsWith, testStringLengthIsPreserved)
 import Int64
 import Math
 import Random exposing (Generator)
-import Test exposing (..)
+import Test exposing (Test, fuzz, fuzz2, fuzz3, group)
 import Test.Distribution
 import Test.Runner exposing (Simplifiable)
 
