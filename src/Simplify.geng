@@ -70,12 +70,6 @@ type alias SimplifyStepResult a =
 
 simplify : State a -> SimplifyStepResult a
 simplify state =
-    {-
-       let
-           _ =
-               Debug.log "--------------" {}
-       in
-    -}
     if RandomRun.isEmpty state.randomRun then
         -- We can't do any better
         { value = state.value
@@ -89,12 +83,6 @@ simplify state =
 
 simplifyWhileProgress : State a -> SimplifyStepResult a
 simplifyWhileProgress state =
-    {-
-       let
-           _ =
-               logState "\ncurrent best" state
-       in
-    -}
     let
         nextState =
             simplifyOnce state
@@ -140,44 +128,9 @@ runCmds cmds state =
             runCmds newRest newState
 
 
-logRun : String -> RandomRun -> RandomRun
-logRun label run =
-    let
-        _ =
-            Debug.log label (RandomRun.toArray run)
-    in
-    run
-
-
-logState : Inspect a => String -> State a -> State a
-logState label state =
-    let
-        runString =
-            inspect (RandomRun.toArray state.randomRun)
-    in
-    let
-        _ =
-            when Fuzz.Internal.generate (PRNG.hardcoded state.randomRun) state.fuzzer is
-                Generated { value } ->
-                    let
-                        _ =
-                            Debug.log (label ++ " - " ++ runString ++ " --->") value
-                    in
-                    {}
-
-                _ ->
-                    {}
-    in
-    state
-
-
 runCmd : SimplifyCmd -> State a -> SimplifyResult a
 runCmd cmd state =
     let
-        {-
-           _ =
-               logRun ("trying " ++ inspect cmd.type_ ++ " on") state.randomRun
-        -}
         result =
             when cmd.type_ is
                 DeleteChunkAndMaybeDecrementPrevious chunk ->
@@ -204,16 +157,6 @@ runCmd cmd state =
                 SwapChunkWithNeighbour chunk ->
                     swapChunkWithNeighbour chunk state
     in
-    {-
-       let
-           _ =
-               if result.wasImprovement then
-                   logState "Success" result.newState
-
-               else
-                   result.newState
-       in
-    -}
     result
 
 
